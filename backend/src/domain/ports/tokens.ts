@@ -1,0 +1,8 @@
+export const DATABASE_ADAPTER = Symbol('DATABASE_ADAPTER');
+export const CNPJ_REPOSITORY = Symbol('CNPJ_REPOSITORY');
+export const ACCOUNTANT_REPOSITORY = Symbol('ACCOUNTANT_REPOSITORY');
+export const SOCIO_REPOSITORY = Symbol('SOCIO_REPOSITORY');
+export const BACKUP_PROVIDER = Symbol('BACKUP_PROVIDER');
+export const BACKUP_STORAGE = Symbol('BACKUP_STORAGE');
+export const EXTERNAL_CNPJ_PROVIDERS = Symbol('EXTERNAL_CNPJ_PROVIDERS');
+export const APP_CONFIG = Symbol('APP_CONFIG');
