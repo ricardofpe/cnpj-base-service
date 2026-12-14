@@ -14,12 +14,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
-import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { streamZipLines } from './lib/zip-stream.mjs';
 import { parseRfbLine } from './populate-db.mjs';
 
-const ROOT_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 function parseArgs(argv) {
   const opts = {
@@ -31,25 +31,6 @@ function parseArgs(argv) {
     else if (argv[i] === '--db' && argv[i + 1]) opts.dbPath = path.resolve(argv[++i]);
   }
   return opts;
-}
-
-async function streamZipLines(zipPath, onLine) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('unzip', ['-p', zipPath], { stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.setEncoding('latin1');
-    const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
-    let count = 0;
-    rl.on('line', (line) => {
-      if (!line) return;
-      count += 1;
-      onLine(line);
-    });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0 || code === null) resolve(count);
-      else reject(new Error(`unzip falhou (${code}) em ${path.basename(zipPath)}`));
-    });
-  });
 }
 
 function listZips(rawDir, prefix) {

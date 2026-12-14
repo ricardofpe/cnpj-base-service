@@ -47,16 +47,18 @@ Os schemas ficam em:
 
 ## 3. Pipeline de Scripts Organizados
 
-Todos os scripts ficam em [`scripts/`](../scripts/) e usam apenas módulos nativos do Node.js 22+/26 (`node:sqlite`, `node:zlib`, `node:crypto`, `node:readline`, `unzip -p`), sem dependências externas pesadas.
+Todos os scripts ficam em [`scripts/`](../scripts/). Eles usam as APIs nativas do Node.js 22+ e a dependência leve `yauzl` do backend para ler os ZIPs em streaming nos sistemas Linux e Windows.
 
 ### 3.1 Baixar lotes da Receita Federal (`scripts/download-rfb.mjs`)
 ```bash
-# Preset mínimo (os 10 arquivos essenciais)
-node scripts/download-rfb.mjs --month 2026-11 --preset minimal
+# Encontrar a competência mais recente e baixar o snapshot completo
+node scripts/download-rfb.mjs --month latest --preset full
 
-# Preset completo (todos os 37 arquivos — ~7.3 GB)
+# Também é possível informar a competência manualmente
 node scripts/download-rfb.mjs --month 2026-11 --preset full
 ```
+
+O downloader usa `fetch` do Node.js, grava o conteúdo em streaming, tenta retomar downloads interrompidos e salva cada competência em `data/raw/<YYYY-MM>`. Ele funciona em Linux e Windows sem depender de `curl`.
 
 ### 3.2 Carga Nacional Completa — 100% dos CNPJs Ativos do Brasil (`scripts/populate-national-db.mjs`)
 ```bash
@@ -69,6 +71,21 @@ node scripts/populate-national-db.mjs \
   --db data/db/notorium_cnpj.sqlite \
   --cleanup-raw
 ```
+
+#### Atualização mensal incremental
+
+A Receita publica snapshots mensais completos, não arquivos delta. O modo `--incremental` aplica o snapshot mais recente ao SQLite existente sem recriar o banco: atualiza empresas e estabelecimentos por chave, atualiza as tabelas auxiliares e Simples/MEI, marca estabelecimentos que deixaram de estar ativos e recarrega o QSA para evitar duplicações. Os campos de ligação, enriquecimento e contadores são preservados.
+
+Use o preset `full`, pois a atualização requer todos os 37 arquivos da competência:
+
+```bash
+node scripts/download-rfb.mjs --month latest --preset full
+node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/notorium_cnpj.sqlite --incremental
+```
+
+Substitua `2026-12` pela competência indicada pelo primeiro comando. Os mesmos caminhos com `/` funcionam no PowerShell, Prompt de Comando, Linux e macOS. Instale antes as dependências com `npm --prefix backend install`, incluindo o leitor ZIP multiplataforma usado pelos scripts.
+
+Para a primeira carga, remova `--incremental`; esse modo cria um banco nacional novo e o troca ao final da carga. A atualização incremental exige um SQLite previamente carregado pelo script nacional e o snapshot completo. Como ela grava no banco atual, encerre a API antes de iniciar e mantenha um backup recente disponível.
 
 Para ambientes de desenvolvimento menores (amostra rápida de 60.000 CNPJs em ~2 min), o script `scripts/populate-db.mjs` continua disponível:
 ```bash
@@ -84,7 +101,7 @@ node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --mode full --reset
 
 **O que o script faz internamente:**
 1. Cria as tabelas e índices a partir de `database/schema.sqlite.sql`.
-2. Faz streaming direto de cada `.zip` via `unzip -p`, convertendo o encoding oficial `ISO-8859-1` (`latin1`) para `UTF-8` e tratando separador `;` com aspas duplas.
+2. Faz streaming direto de cada `.zip` por uma biblioteca Node multiplataforma, convertendo o encoding oficial `ISO-8859-1` (`latin1`) para `UTF-8` e tratando separador `;` com aspas duplas.
 3. Normaliza `capital_social` (formato brasileiro `120000,00` → `120000.00`).
 4. Calcula `has_phone`, `has_email` e o **`call_priority_score` (0–100)** considerando:
    - Situação cadastral Ativa (`+35`)

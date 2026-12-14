@@ -16,8 +16,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 
-const ROOT_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 function parseArgs(argv) {
   const command = argv[2] || 'create';

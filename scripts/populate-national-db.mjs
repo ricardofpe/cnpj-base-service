@@ -21,9 +21,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
-import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { streamZipLines } from './lib/zip-stream.mjs';
 
 function parseArgs(argv) {
   const opts = {
@@ -31,7 +30,8 @@ function parseArgs(argv) {
     dbPath: path.resolve(process.cwd(), 'data/db/notorium_cnpj.sqlite'),
     includeInactive: false,
     cleanupRaw: false,
-    referenceMonth: '2026-11',
+    incremental: false,
+    referenceMonth: null,
   };
   for (let i = 2; i < argv.length; i += 1) {
     const a = argv[i];
@@ -39,8 +39,10 @@ function parseArgs(argv) {
     else if (a === '--db' && argv[i + 1]) opts.dbPath = path.resolve(argv[++i]);
     else if (a === '--include-inactive') opts.includeInactive = true;
     else if (a === '--cleanup-raw') opts.cleanupRaw = true;
+    else if (a === '--incremental') opts.incremental = true;
     else if (a === '--month' && argv[i + 1]) opts.referenceMonth = argv[++i];
   }
+  if (!opts.referenceMonth) opts.referenceMonth = path.basename(opts.rawDir);
   return opts;
 }
 
@@ -88,33 +90,6 @@ function parseBrazilianFloat(val) {
   if (!val) return 0;
   const n = Number(val.replace(/\./g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
-}
-
-async function streamZipLines(zipPath, onLine) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('unzip', ['-p', zipPath], { stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.setEncoding('latin1');
-    const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
-    let stderr = '';
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString('utf8');
-    });
-    let lines = 0;
-    rl.on('line', (line) => {
-      if (line.length === 0) return;
-      lines += 1;
-      onLine(line);
-    });
-    rl.on('error', reject);
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code !== 0 && lines === 0) {
-        reject(new Error(`unzip falhou (${code}) em ${zipPath}: ${stderr}`));
-      } else {
-        resolve(lines);
-      }
-    });
-  });
 }
 
 function createCoreTablesWithoutIndexes(db) {
@@ -503,22 +478,39 @@ async function main() {
   const startedAt = Date.now();
   const stagingPath = `${opts.dbPath}.national.tmp`;
 
-  fs.mkdirSync(path.dirname(opts.dbPath), { recursive: true });
-  for (const suffix of ['', '-wal', '-shm']) {
-    if (fs.existsSync(stagingPath + suffix)) fs.unlinkSync(stagingPath + suffix);
+  if (opts.incremental && !fs.existsSync(opts.dbPath)) {
+    throw new Error(`O banco ${opts.dbPath} ainda não existe. Faça a carga inicial sem --incremental.`);
   }
 
-  const db = new DatabaseSync(stagingPath);
-  db.exec(`
-    PRAGMA journal_mode = OFF;
-    PRAGMA synchronous = OFF;
-    PRAGMA temp_store = MEMORY;
-    PRAGMA cache_size = -262144;
-    PRAGMA locking_mode = EXCLUSIVE;
-    PRAGMA foreign_keys = OFF;
-  `);
+  fs.mkdirSync(path.dirname(opts.dbPath), { recursive: true });
+  if (!opts.incremental) {
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (fs.existsSync(stagingPath + suffix)) fs.unlinkSync(stagingPath + suffix);
+    }
+  }
 
-  createCoreTablesWithoutIndexes(db);
+  const db = new DatabaseSync(opts.incremental ? opts.dbPath : stagingPath);
+  db.exec(opts.incremental
+    ? 'PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -65536; PRAGMA foreign_keys = ON;'
+    : 'PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -262144; PRAGMA locking_mode = EXCLUSIVE; PRAGMA foreign_keys = OFF;');
+  if (opts.incremental) db.exec('PRAGMA busy_timeout = 8000;');
+
+  if (opts.incremental) {
+    const requiredTables = [
+      'rfb_cnaes', 'rfb_municipios', 'rfb_motivos', 'rfb_naturezas', 'rfb_paises', 'rfb_qualificacoes',
+      'empresas', 'simples', 'estabelecimentos', 'socios', 'ingestion_runs',
+      'rfb_facet_states', 'rfb_facet_cnaes', 'rfb_facet_municipios',
+      'empresas_fts', 'fantasia_fts', 'socios_fts', 'email_fts',
+    ];
+    const existingTables = new Set(db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all().map((row) => row.name));
+    const missingTables = requiredTables.filter((name) => !existingTables.has(name));
+    if (missingTables.length) {
+      db.close();
+      throw new Error(`Banco sem estrutura de carga nacional (${missingTables.join(', ')}).`);
+    }
+  } else {
+    createCoreTablesWithoutIndexes(db);
+  }
 
   const filesProcessed = [];
 
@@ -532,12 +524,27 @@ async function main() {
     ['Paises.zip', 'rfb_paises'],
     ['Qualificacoes.zip', 'rfb_qualificacoes'],
   ];
+  if (opts.incremental) {
+    const requiredFiles = [
+      ...auxMap.map(([file]) => file),
+      'Simples.zip',
+      ...Array.from({ length: 10 }, (_, i) => `Empresas${i}.zip`),
+      ...Array.from({ length: 10 }, (_, i) => `Estabelecimentos${i}.zip`),
+      ...Array.from({ length: 10 }, (_, i) => `Socios${i}.zip`),
+    ];
+    const missingFiles = requiredFiles.filter((file) => !fs.existsSync(path.join(opts.rawDir, file)));
+    if (missingFiles.length) {
+      db.close();
+      throw new Error(`Atualização incremental requer o snapshot completo da Receita. Arquivos ausentes: ${missingFiles.join(', ')}`);
+    }
+  }
   for (const [fileName, table] of auxMap) {
     const fp = path.join(opts.rawDir, fileName);
     if (!fs.existsSync(fp)) continue;
     filesProcessed.push(fileName);
     const stmt = db.prepare(`INSERT OR REPLACE INTO ${table} (codigo, descricao) VALUES (?, ?)`);
     db.exec('BEGIN');
+    if (opts.incremental) db.exec(`DELETE FROM ${table}`);
     await streamZipLines(fp, (line) => {
       const [codigo, descricao] = parseRfbCsvLine(line);
       if (codigo) stmt.run(codigo, descricao || '');
@@ -563,7 +570,7 @@ async function main() {
   console.log(`[1/7] Processando ${estabFiles.length} shards de Estabelecimentos (${opts.includeInactive ? 'TODOS' : '100% ATIVOS'})...`);
 
   const insEstab = db.prepare(`
-    INSERT OR IGNORE INTO estabelecimentos (
+    INSERT INTO estabelecimentos (
       cnpj, cnpj_basico, cnpj_ordem, cnpj_dv, identificador_matriz_filial,
       nome_fantasia, situacao_cadastral, data_situacao_cadastral, motivo_situacao_cadastral,
       data_inicio_atividade, cnae_fiscal_principal, cnae_fiscal_secundaria,
@@ -580,6 +587,25 @@ async function main() {
       ?, ?,
       ?, ?, ?
     )
+    ON CONFLICT(cnpj) DO UPDATE SET
+      cnpj_basico=excluded.cnpj_basico, cnpj_ordem=excluded.cnpj_ordem, cnpj_dv=excluded.cnpj_dv,
+      identificador_matriz_filial=excluded.identificador_matriz_filial,
+      nome_fantasia=excluded.nome_fantasia, situacao_cadastral=excluded.situacao_cadastral,
+      data_situacao_cadastral=excluded.data_situacao_cadastral, motivo_situacao_cadastral=excluded.motivo_situacao_cadastral,
+      data_inicio_atividade=excluded.data_inicio_atividade, cnae_fiscal_principal=excluded.cnae_fiscal_principal,
+      cnae_fiscal_secundaria=excluded.cnae_fiscal_secundaria, tipo_logradouro=excluded.tipo_logradouro,
+      logradouro=excluded.logradouro, numero=excluded.numero, complemento=excluded.complemento,
+      bairro=excluded.bairro, cep=excluded.cep, uf=excluded.uf, municipio_codigo=excluded.municipio_codigo,
+      ddd1=excluded.ddd1, telefone1=excluded.telefone1, ddd2=excluded.ddd2, telefone2=excluded.telefone2,
+      ddd_fax=excluded.ddd_fax, fax=excluded.fax, correio_eletronico=excluded.correio_eletronico,
+      situacao_especial=excluded.situacao_especial, data_situacao_especial=excluded.data_situacao_especial,
+      has_phone=excluded.has_phone, has_email=excluded.has_email,
+      call_priority_score=excluded.call_priority_score, updated_at=datetime('now')
+  `);
+  const markInactiveEstab = db.prepare(`
+    UPDATE estabelecimentos SET situacao_cadastral=?, data_situacao_cadastral=?,
+      motivo_situacao_cadastral=?, situacao_especial=?, data_situacao_especial=?, updated_at=datetime('now')
+    WHERE cnpj=?
   `);
 
   let totalEstab = 0;
@@ -593,12 +619,15 @@ async function main() {
     await streamZipLines(fp, (line) => {
       const f = parseRfbCsvLine(line, 30);
       const sit = f[5] || '';
-      if (!opts.includeInactive && sit !== '02') return;
       const basico = f[0] || '';
       const ordem = f[1] || '';
       const dv = f[2] || '';
       if (basico.length !== 8) return;
       const cnpj = basico + ordem + dv;
+      if (!opts.includeInactive && sit !== '02') {
+        if (opts.incremental) markInactiveEstab.run(sit, f[6] || '', f[7] || '', f[28] || '', f[29] || '', cnpj);
+        return;
+      }
       const ddd1 = f[21] || '';
       const tel1 = f[22] || '';
       const ddd2 = f[23] || '';
@@ -646,10 +675,14 @@ async function main() {
     .sort();
   console.log(`[2/7] Processando ${empFiles.length} shards de Empresas...`);
   const insEmp = db.prepare(`
-    INSERT OR IGNORE INTO empresas (
+    INSERT INTO empresas (
       cnpj_basico, razao_social, natureza_juridica, qualificacao_responsavel,
       capital_social, porte_empresa, ente_federativo
     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(cnpj_basico) DO UPDATE SET
+      razao_social=excluded.razao_social, natureza_juridica=excluded.natureza_juridica,
+      qualificacao_responsavel=excluded.qualificacao_responsavel, capital_social=excluded.capital_social,
+      porte_empresa=excluded.porte_empresa, ente_federativo=excluded.ente_federativo
   `);
   let totalEmp = 0;
   for (const fileName of empFiles) {
@@ -697,13 +730,18 @@ async function main() {
     filesProcessed.push('Simples.zip');
     const tShard = Date.now();
     const insSimples = db.prepare(`
-      INSERT OR IGNORE INTO simples (
+      INSERT INTO simples (
         cnpj_basico, opcao_simples, data_opcao_simples, data_exclusao_simples,
         opcao_mei, data_opcao_mei, data_exclusao_mei
       ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(cnpj_basico) DO UPDATE SET
+        opcao_simples=excluded.opcao_simples, data_opcao_simples=excluded.data_opcao_simples,
+        data_exclusao_simples=excluded.data_exclusao_simples, opcao_mei=excluded.opcao_mei,
+        data_opcao_mei=excluded.data_opcao_mei, data_exclusao_mei=excluded.data_exclusao_mei
     `);
     let inTx = 0;
     db.exec('BEGIN');
+    if (opts.incremental) db.exec('DELETE FROM simples');
     await streamZipLines(simplesPath, (line) => {
       const f = parseRfbCsvLine(line, 7);
       const basico = f[0] || '';
@@ -730,6 +768,10 @@ async function main() {
     .filter((f) => /^Socios\d+\.zip$/i.test(f))
     .sort();
   console.log(`[4/7] Processando ${sociosFiles.length} shards de Sócios (QSA)...`);
+  if (opts.incremental && sociosFiles.length !== 10) {
+    db.close();
+    throw new Error(`Atualização incremental do QSA requer os 10 arquivos Socios0..9.zip; encontrados: ${sociosFiles.length}.`);
+  }
   const insSocio = db.prepare(`
     INSERT INTO socios (
       cnpj_basico, identificador_socio, nome_socio, cnpj_cpf_socio,
@@ -745,6 +787,7 @@ async function main() {
     let shardInserted = 0;
     let inTx = 0;
     db.exec('BEGIN');
+    if (opts.incremental && fileName === sociosFiles[0]) db.exec('DELETE FROM socios');
     await streamZipLines(fp, (line) => {
       const f = parseRfbCsvLine(line, 11);
       const basico = f[0] || '';
@@ -771,10 +814,12 @@ async function main() {
   }
 
   // Preservar contadores e call_logs existentes
-  const preserved = preserveExistingUserEnrichments(db, opts.dbPath);
+  const preserved = opts.incremental
+    ? { accountants: 0, links: 0, calls: 0 }
+    : preserveExistingUserEnrichments(db, opts.dbPath);
 
   // Índices B-tree + FTS5 + Facetas
-  createIndexesAndFts(db);
+  if (!opts.incremental) createIndexesAndFts(db);
   buildPrecomputedFacets(db);
 
   const durationMs = Date.now() - startedAt;
@@ -787,7 +832,9 @@ async function main() {
   `).run(
     opts.referenceMonth,
     `https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9?dir=/${opts.referenceMonth}`,
-    opts.includeInactive ? 'national_all' : 'national_active',
+    opts.incremental
+      ? (opts.includeInactive ? 'national_all_incremental' : 'national_active_incremental')
+      : (opts.includeInactive ? 'national_all' : 'national_active'),
     JSON.stringify(filesProcessed),
     totalEmp,
     totalEstab,
@@ -804,22 +851,24 @@ async function main() {
   `);
   db.close();
 
-  // Swap atômico
-  const prevBackup = `${opts.dbPath}.prev`;
-  for (const suffix of ['-wal', '-shm']) {
-    if (fs.existsSync(opts.dbPath + suffix)) fs.unlinkSync(opts.dbPath + suffix);
-  }
-  if (fs.existsSync(opts.dbPath)) {
-    fs.renameSync(opts.dbPath, prevBackup);
-  }
-  fs.renameSync(stagingPath, opts.dbPath);
-  if (fs.existsSync(prevBackup)) {
-    fs.unlinkSync(prevBackup);
+  if (!opts.incremental) {
+    // Swap atômico
+    const prevBackup = `${opts.dbPath}.prev`;
+    for (const suffix of ['-wal', '-shm']) {
+      if (fs.existsSync(opts.dbPath + suffix)) fs.unlinkSync(opts.dbPath + suffix);
+    }
+    if (fs.existsSync(opts.dbPath)) {
+      fs.renameSync(opts.dbPath, prevBackup);
+    }
+    fs.renameSync(stagingPath, opts.dbPath);
+    if (fs.existsSync(prevBackup)) {
+      fs.unlinkSync(prevBackup);
+    }
   }
 
   const finalSizeGb = (fs.statSync(opts.dbPath).size / (1024 ** 3)).toFixed(2);
   console.log('\n==============================================================');
-  console.log('[populate-national-db] CARGA NACIONAL CONCLUÍDA COM SUCESSO!');
+  console.log(`[populate-national-db] ${opts.incremental ? 'ATUALIZAÇÃO INCREMENTAL' : 'CARGA NACIONAL'} CONCLUÍDA COM SUCESSO!`);
   console.log(`  Estabelecimentos ativos : ${totalEstab.toLocaleString('pt-BR')}`);
   console.log(`  Empresas                : ${totalEmp.toLocaleString('pt-BR')}`);
   console.log(`  Simples / MEI           : ${totalSimples.toLocaleString('pt-BR')}`);

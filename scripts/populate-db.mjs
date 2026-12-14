@@ -3,7 +3,7 @@
  * Notorium CNPJ Intelligence — Script ETL de População do Banco (RFB Dados Abertos)
  *
  * Características:
- * - Streaming direto dos arquivos .zip via `unzip -p` (zero extração temporária em disco)
+ * - Streaming direto dos arquivos .zip (zero extração temporária em disco, Linux/Windows)
  * - Conversão nativa ISO-8859-1 (latin1) -> UTF-8
  * - Carrega 100% das 6 tabelas auxiliares (CNAEs, Municípios, Motivos, Naturezas, Países, Qualificações)
  * - Modo `matched` (padrão local): garante junção completa entre Empresas + Estabelecimentos + Simples + Sócios
@@ -18,11 +18,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
-import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { streamZipLines } from './lib/zip-stream.mjs';
 
-const ROOT_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 function parseArgs(argv) {
   const opts = {
@@ -124,46 +124,6 @@ export function computeInitialCallPriority({
   }
 
   return Math.min(100, Math.max(0, score));
-}
-
-async function streamZipLines(zipPath, onLine) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('unzip', ['-p', zipPath], { stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.setEncoding('latin1');
-
-    let stderr = '';
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
-    });
-
-    const rl = readline.createInterface({
-      input: child.stdout,
-      crlfDelay: Infinity,
-    });
-
-    let stopRequested = false;
-    let count = 0;
-
-    rl.on('line', (line) => {
-      if (stopRequested || !line) return;
-      count += 1;
-      const keepGoing = onLine(line, count);
-      if (keepGoing === false) {
-        stopRequested = true;
-        rl.close();
-        child.kill('SIGTERM');
-      }
-    });
-
-    child.on('error', (err) => reject(err));
-    child.on('close', (code) => {
-      if (stopRequested || code === 0 || code === 143 || code === null) {
-        resolve(count);
-      } else {
-        reject(new Error(`unzip falhou (${code}) em ${path.basename(zipPath)}: ${stderr}`));
-      }
-    });
-  });
 }
 
 function listMatchingZips(rawDir, prefix) {
@@ -478,7 +438,7 @@ async function main() {
   console.log(`\n[populate-db] Finalizado em ${(durationMs / 1000).toFixed(1)}s | Tamanho do banco: ${dbSizeMb} MB`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch((err) => {
     console.error('[populate-db] Erro fatal:', err);
     process.exit(1);

@@ -16,9 +16,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-const ROOT_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 const FREE_EMAIL_DOMAINS = new Set([
   'gmail.com',

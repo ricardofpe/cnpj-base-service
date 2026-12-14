@@ -11,13 +11,23 @@ Serviço de backend para consulta e manutenção da base nacional de CNPJs.
 
 ## Desenvolvimento
 
-Requer Node.js 22 ou superior.
+Requer Node.js 22 ou superior. Os scripts de carga funcionam em Linux e Windows e leem ZIPs em streaming, sem depender do executável `unzip`.
 
 ```bash
-Copy-Item .env.example .env
-Set-Location backend
-npm install
-npm run start:dev
+# Instalar dependências do backend
+npm --prefix backend install
+
+# Baixar o snapshot completo mais recente da Receita
+node scripts/download-rfb.mjs --month latest --preset full
+
+# Primeira carga do banco (substitui o arquivo SQLite local)
+node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/notorium_cnpj.sqlite
+
+# Atualizar um banco já carregado após baixar a nova competência
+node scripts/populate-national-db.mjs --raw-dir data/raw/2027-01 --month 2027-01 --db data/db/notorium_cnpj.sqlite --incremental
+
+# Iniciar a API
+npm --prefix backend run start:dev
 ```
 
-A API inicia por padrão na porta `3001`. A configuração SQLite e PostgreSQL está em `.env.example`. Para instruções de carga da base, consulte `docs/DATABASE_POPULATION.md`.
+A API inicia por padrão na porta `3001`. A configuração SQLite e PostgreSQL está em `.env.example`. A competência `latest` é resolvida pela listagem WebDAV da Receita; o diretório de saída é `data/raw/<competência>`. Para detalhes do modo incremental e da carga inicial, consulte `docs/DATABASE_POPULATION.md`.
