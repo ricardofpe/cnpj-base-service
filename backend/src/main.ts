@@ -4,7 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { APP_CONFIG } from './domain/ports/tokens';
 import { AppConfig } from './infrastructure/config/app-config';
-import { RfbAutoUpdateService } from './application/services/rfb-auto-update.service';
+import { RfbAutoUpdateService } from './rfb-update/application/services/rfb-auto-update.service';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);

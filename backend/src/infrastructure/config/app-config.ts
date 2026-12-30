@@ -1,6 +1,6 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { BackupStorageDriver, DatabaseDriver } from '../../domain/entities/backup.entity';
+import { BackupStorageDriver, DatabaseDriver } from '../../backups/domain/entities/backup.entity';
 
 export interface AppConfig {
   port: number;

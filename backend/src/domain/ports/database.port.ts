@@ -1,4 +1,4 @@
-import { DatabaseDriver } from '../entities/backup.entity';
+import { DatabaseDriver } from '../../backups/domain/entities/backup.entity';
 
 
 
