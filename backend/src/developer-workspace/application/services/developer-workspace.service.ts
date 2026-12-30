@@ -42,7 +42,7 @@ export class DeveloperWorkspaceService implements OnModuleInit {
   }
 
   async saveTracking(cnpj: string, input: { stage?: unknown; notes?: unknown }) {
-    if (!/^\d{14}$/.test(cnpj) || !['NEW', 'CONTACTED', 'REPLIED', 'PROPOSAL', 'WON', 'LOST'].includes(String(input?.stage))) {
+    if (!/^\d{14}$/.test(cnpj) || !['NEW', 'CONTACTED', 'CONTACT_UNAVAILABLE', 'REPLIED', 'PROPOSAL', 'WON', 'LOST'].includes(String(input?.stage))) {
       throw new BadRequestException('CNPJ ou etapa inválida.');
     }
     const entry = { stage: String(input.stage), notes: typeof input.notes === 'string' ? input.notes.slice(0, 2000) : '', updatedAt: new Date().toISOString() };

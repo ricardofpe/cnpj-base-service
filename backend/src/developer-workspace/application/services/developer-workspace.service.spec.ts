@@ -32,6 +32,13 @@ describe('DeveloperWorkspaceService', () => {
     await expect(service.saveTracking('12345678000190', { stage: 'INVALID' })).rejects.toThrow();
   });
 
+  it('persists unavailable contacts and allows moving them back to the funnel', async () => {
+    await service.saveTracking('12345678000190', { stage: 'CONTACT_UNAVAILABLE', notes: 'Telefone indisponível' });
+    expect((await service.getWorkspace()).records['12345678000190']).toMatchObject({ stage: 'CONTACT_UNAVAILABLE', notes: 'Telefone indisponível' });
+    await service.saveTracking('12345678000190', { stage: 'CONTACTED', notes: 'Novo telefone' });
+    expect((await service.getWorkspace()).records['12345678000190']).toMatchObject({ stage: 'CONTACTED' });
+  });
+
   it('remove apenas o acompanhamento e os contatos do CNPJ informado', async () => {
     await service.logContact('12345678000190', { channel: 'EMAIL', note: 'Contato' });
     await service.logContact('98765432000190', { channel: 'PHONE' });
