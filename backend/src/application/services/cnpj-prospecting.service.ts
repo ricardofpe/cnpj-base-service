@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   CallLogRecord,
@@ -30,14 +31,14 @@ const VALID_OUTCOMES = new Set([
   'convertido',
 ]);
 
-/**
- * Serviço de aplicação responsável pela prospecção produtiva de CNPJs ("quem ligar").
- *
- * Implementação:
- * - Depende exclusivamente do port `CnpjRepositoryPort` (injetado via token `CNPJ_REPOSITORY`).
- * - Normaliza filtros numéricos, paginação (máx. 100 itens/página) e validação de CNPJ (14 dígitos).
- * - Registra histórico de ligações atualizando automaticamente o `call_status` e agendamento de retorno.
- */
+
+
+
+
+
+
+
+
 @Injectable()
 export class CnpjProspectingService {
   constructor(
@@ -45,10 +46,10 @@ export class CnpjProspectingService {
     @Optional() private readonly cache?: QueryCacheService,
   ) {}
 
-  /**
-   * Consulta CNPJs aplicando presets produtivos, busca estruturada/fuzzy e filtros combinados,
-   * com cache LRU + deduplicação in-flight para resposta instantânea.
-   */
+  
+
+
+
   async searchProspects(filter: Partial<CnpjSearchFilter>): Promise<PaginatedResult<CnpjListItem>> {
     const normalized: CnpjSearchFilter = {
       ...filter,
@@ -58,16 +59,34 @@ export class CnpjProspectingService {
       sortDir: filter.sortDir === 'asc' ? 'asc' : 'desc',
     };
     const cacheKey = `cnpjs:${JSON.stringify(normalized)}`;
-    if (this.cache) {
-      return this.cache.getOrSet('search', cacheKey, () => this.cnpjRepo.searchCnpjs(normalized));
+    const t0 = Date.now();
+    try {
+      let result: PaginatedResult<CnpjListItem>;
+      if (this.cache) {
+        let cacheHit = false;
+        result = await this.cache.getOrSet('search', cacheKey, async () => {
+          cacheHit = false;
+          const r = await this.cnpjRepo.searchCnpjs(normalized);
+          return r as unknown as Record<string, unknown>;
+        }) as unknown as PaginatedResult<CnpjListItem>;
+        if (Date.now() - t0 < 5) cacheHit = true;
+        console.log(`[CACHE] searchProspects ${cacheHit ? 'HIT' : 'MISS'} ${Date.now() - t0}ms page=${normalized.page} search="${normalized.search || '-'}" uf=${normalized.uf || '-'}`);
+      } else {
+        result = await this.cnpjRepo.searchCnpjs(normalized);
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+        throw new ServiceUnavailableException('A consulta excedeu o tempo disponível. Tente restringir os filtros.');
+      }
+      throw error;
     }
-    return this.cnpjRepo.searchCnpjs(normalized);
   }
 
-  /**
-   * Retorna o dossiê completo de um CNPJ (14 dígitos): dados cadastrais, endereço,
-   * sócios (QSA), contadores vinculados e histórico de ligações.
-   */
+  
+
+
+
   async getCnpjDetail(rawCnpj: string): Promise<CnpjDetail> {
     const clean = (rawCnpj || '').replace(/\D/g, '');
     if (clean.length !== 14) {
@@ -86,23 +105,24 @@ export class CnpjProspectingService {
     return loader();
   }
 
-  /**
-   * Agrega KPIs de produtividade comercial (prontos para ligar, com contador, callbacks,
-   * interessados, convertidos e distribuição por UF).
-   */
-  async getStats(): Promise<ProspectStats> {
+  
+
+
+
+  async getStats(uf: string): Promise<ProspectStats> {
+    const normalizedUf = uf.toUpperCase();
     if (this.cache) {
-      return this.cache.getOrSet('facets', 'stats:global', () =>
-        this.cnpjRepo.getProspectStats(),
+      return this.cache.getOrSet('facets', 'stats:' + normalizedUf, () =>
+        this.cnpjRepo.getProspectStats(normalizedUf),
       );
     }
-    return this.cnpjRepo.getProspectStats();
+    return this.cnpjRepo.getProspectStats(normalizedUf);
   }
 
-  /**
-   * Retorna opções dinâmicas de filtro (UFs, top CNAEs, municípios e status de ligação)
-   * cacheadas em LRU (TTL 15 min) sobre as facetas pré-computadas.
-   */
+  
+
+
+
   async getFilterOptions(uf?: string): Promise<FilterOptions> {
     const key = `facets:${(uf || 'ALL').toUpperCase()}`;
     if (this.cache) {
@@ -111,9 +131,9 @@ export class CnpjProspectingService {
     return this.cnpjRepo.getFilterOptions(uf);
   }
 
-  /**
-   * Registra uma ligação realizada para a empresa ou seu contador e invalida caches afetados.
-   */
+  
+
+
   async logCall(input: CreateCallLogInput): Promise<CallLogRecord> {
     const cleanCnpj = (input.cnpj || '').replace(/\D/g, '');
     if (cleanCnpj.length !== 14) {

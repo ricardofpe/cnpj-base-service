@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Enriquecimento de Contadores / Escritórios Contábeis
- *
- * Como a base aberta da Receita Federal não possui uma coluna explícita "contador",
- * este script aplica 3 estratégias complementares sobre os dados reais da RFB:
- *   1) Identificação direta de escritórios de contabilidade (CNAE 6920601 / 6920602)
- *   2) Detecção por e-mail contábil ou compartilhado (domínio/e-mail com palavras-chave
- *      contábeis ou mesmo e-mail corporativo vinculado a >= 2 empresas distintas)
- *   3) Detecção por telefone compartilhado (>= 3 CNPJs distintos usando o mesmo telefone)
- *
- * Também suporta importação em lote via CSV externo de contadores:
- *   node scripts/enrich-accountants.mjs --import-csv caminho/contadores.csv
- *   Colunas CSV (;): cnpj;nome;escritorio;crc;telefone;whatsapp;email;observacoes
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,7 +42,7 @@ const ACCOUNTING_KEYWORDS =
 
 function parseArgs(argv) {
   const opts = {
-    dbPath: path.join(ROOT_DIR, 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.join(ROOT_DIR, 'data/db/base_cnpj.sqlite'),
     importCsv: null,
     resetHeuristics: true,
   };
@@ -98,7 +98,7 @@ function runHeuristicEnrichment(db, resetHeuristics) {
 
   db.exec('BEGIN');
   try {
-    // Estratégia 1: Escritórios de Contabilidade reais (CNAE 6920601 / 6920602)
+     
     const accountingFirms = db
       .prepare(`
         SELECT e.cnpj, emp.razao_social, e.nome_fantasia, e.ddd1, e.telefone1,
@@ -147,7 +147,7 @@ function runHeuristicEnrichment(db, resetHeuristics) {
       totalLinks += 1;
     }
 
-    // Estratégia 2: Cluster de e-mails compartilhados ou palavras-chave contábeis
+     
     const emailClusters = db
       .prepare(`
         SELECT lower(trim(correio_eletronico)) AS email,
@@ -218,7 +218,7 @@ function runHeuristicEnrichment(db, resetHeuristics) {
       }
     }
 
-    // Estratégia 3: Telefone compartilhado por >= 3 empresas distintas (forte indício de escritório contábil)
+     
     const phoneClusters = db
       .prepare(`
         SELECT ddd1, telefone1,
@@ -273,7 +273,7 @@ function runHeuristicEnrichment(db, resetHeuristics) {
       }
     }
 
-    // Recalcular boost de prioridade (+10) para CNPJs que agora possuem contador identificado
+     
     db.exec(`
       UPDATE estabelecimentos
       SET call_priority_score = MIN(100, call_priority_score + 10)
@@ -281,7 +281,7 @@ function runHeuristicEnrichment(db, resetHeuristics) {
         AND call_priority_score <= 90;
     `);
 
-    // Atualizar último ingestion_run com a contagem de contadores
+     
     db.prepare(`
       UPDATE ingestion_runs
       SET accountants_detected = ?

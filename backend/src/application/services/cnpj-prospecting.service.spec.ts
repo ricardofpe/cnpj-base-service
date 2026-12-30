@@ -43,8 +43,8 @@ describe('CnpjProspectingService', () => {
       VALUES ('11111111', 'N', 'N'), ('22222222', 'S', 'S'), ('44444444', 'S', 'N')
     `);
 
-    const dtNearing1y = daysAgoYyyymmdd(320); // ~10.5 meses -> janela crítica renovação A1
-    const dtBrandNew = daysAgoYyyymmdd(30); // 30 dias -> 1º e-CNPJ A1
+    const dtNearing1y = daysAgoYyyymmdd(320);  
+    const dtBrandNew = daysAgoYyyymmdd(30);  
 
     await adapter.execute(
       `
@@ -86,6 +86,29 @@ describe('CnpjProspectingService', () => {
     expect(result.total).toBe(2);
     expect(result.items[0].cnpj).toBe('11111111000101');
     expect(result.items[0].accountant?.nome).toBe('Carlos Contador');
+  });
+
+  it('separa MEI, não MEI e empresas sem informação nas buscas paginadas', async () => {
+    for (const quickBrowse of [false, true]) {
+      const mei = await service.searchProspects({ mei: 'S', quickBrowse, pageSize: 10 });
+      const nonMei = await service.searchProspects({ mei: 'N', quickBrowse, pageSize: 10 });
+      expect(mei.items.map(item => item.cnpj)).toEqual(['22222222000102']);
+      expect(nonMei.items.map(item => item.cnpj).sort()).toEqual(['11111111000101', '44444444000104']);
+      expect(nonMei.items.every(item => item.opcaoMei === 'N')).toBe(true);
+    }
+    const all = await service.searchProspects({ quickBrowse: true, pageSize: 10 });
+    expect(all.items.find(item => item.cnpj === '33333333000103')?.opcaoMei).toBe('');
+  });
+
+  it('filtra presença digital antes da paginação', async () => {
+    await adapter.execute('CREATE TABLE developer_presence (cnpj TEXT PRIMARY KEY, status TEXT NOT NULL)');
+    await adapter.execute("INSERT INTO developer_presence (cnpj, status) VALUES ('11111111000101', 'SITE'), ('22222222000102', 'NOT_FOUND')");
+    const sites = await service.searchProspects({ presence: 'SITE', quickBrowse: true, pageSize: 10 });
+    const missing = await service.searchProspects({ presence: 'NOT_FOUND', quickBrowse: true, pageSize: 10 });
+    const unverified = await service.searchProspects({ presence: 'UNVERIFIED', quickBrowse: true, pageSize: 10 });
+    expect(sites.items.map(item => item.cnpj)).toEqual(['11111111000101']);
+    expect(missing.items.map(item => item.cnpj)).toEqual(['22222222000102']);
+    expect(unverified.items.map(item => item.cnpj)).not.toContain('11111111000101');
   });
 
   it('identifica corretamente empresas prestes a completar 1 ano (nearing_1y), menos de 1 ano (under_1y) e recém-abertas (<90d)', async () => {

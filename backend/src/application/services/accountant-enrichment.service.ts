@@ -16,10 +16,10 @@ import { CnpjRepositoryPort } from '../../domain/ports/cnpj-repository.port';
 import { ACCOUNTANT_REPOSITORY, CNPJ_REPOSITORY } from '../../domain/ports/tokens';
 import { QueryCacheService } from '../../infrastructure/cache/query-cache.service';
 
-/**
- * Serviço de aplicação responsável pelo enriquecimento explícito de CNPJs com dados
- * do Contador, visualização relacional de carteiras contábeis e importação CSV.
- */
+
+
+
+
 @Injectable()
 export class AccountantEnrichmentService {
   constructor(
@@ -50,9 +50,9 @@ export class AccountantEnrichmentService {
     return this.accountantRepo.listAccountants(normalized);
   }
 
-  /**
-   * Retorna o perfil relacional completo do contador com insights da carteira e CNPJs vinculados.
-   */
+  
+
+
   async getAccountantDetail(accountantId: number): Promise<AccountantDetail> {
     if (!Number.isFinite(accountantId) || accountantId <= 0) {
       throw new BadRequestException('ID de contador inválido.');
@@ -70,9 +70,9 @@ export class AccountantEnrichmentService {
     return loader();
   }
 
-  /**
-   * Cria ou atualiza explicitamente o contador vinculado ao CNPJ sem alterar prioridades implícitas.
-   */
+  
+
+
   async upsertAccountantForCnpj(
     rawCnpj: string,
     input: UpsertCnpjAccountantInput,

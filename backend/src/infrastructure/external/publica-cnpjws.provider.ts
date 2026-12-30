@@ -19,20 +19,20 @@ function mapSituacaoLabelToCode(label: string): string {
   return '01';
 }
 
-/**
- * Provedor público CNPJ.ws (`https://publica.cnpj.ws/cnpj/:cnpj`).
- *
- * Implementação:
- * - Atua como 3º nível de failover na cadeia multi-provedor (Chain of Responsibility).
- * - Normaliza a estrutura aninhada (`estabelecimento`, `porte`, `natureza_juridica`, `socios`, `simples`).
- */
+
+
+
+
+
+
+
 export class PublicaCnpjWsProvider implements ExternalCnpjProviderPort {
   readonly providerName = 'cnpj_ws';
 
   async fetchByCnpj(cnpj: string): Promise<ExternalCnpjSnapshot> {
     const clean = cnpj.replace(/\D/g, '');
     const res = await fetch(`https://publica.cnpj.ws/cnpj/${clean}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NotoriumCnpjIntelligence/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'BaseCnpjService/1.0' },
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {

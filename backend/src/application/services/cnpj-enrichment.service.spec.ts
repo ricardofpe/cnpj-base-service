@@ -8,11 +8,11 @@ import { SqliteDatabaseAdapter } from '../../infrastructure/database/sqlite/sqli
 import { SqlCnpjRepository } from '../../infrastructure/database/repositories/sql-cnpj.repository';
 import { normalizeBrasilApiPayload } from '../../infrastructure/external/brasil-api-cnpj.provider';
 
-const NOTORIUM_BRASIL_API_FIXTURE: Record<string, unknown> = {
+const BASE_CNPJ_BRASIL_API_FIXTURE: Record<string, unknown> = {
   cnpj: '19197157000187',
   identificador_matriz_filial: 1,
-  razao_social: 'NOTORIUM CERTIFICADORA E TECNOLOGIA DE INFORMACAO LTDA',
-  nome_fantasia: 'NOTORIUM CERTIFICADORA',
+  razao_social: 'BASE CNPJ TECNOLOGIA DA INFORMACAO LTDA',
+  nome_fantasia: 'BASE CNPJ',
   situacao_cadastral: 2,
   data_situacao_cadastral: '2013-11-05',
   motivo_situacao_cadastral: 0,
@@ -92,9 +92,9 @@ describe('CnpjEnrichmentService', () => {
   });
 
   it('normaliza payload BrasilAPI/MinhaReceita preservando Cartão CNPJ completo, 3 CNAEs secundários e QSA', () => {
-    const snap = normalizeBrasilApiPayload(NOTORIUM_BRASIL_API_FIXTURE, '19197157000187');
+    const snap = normalizeBrasilApiPayload(BASE_CNPJ_BRASIL_API_FIXTURE, '19197157000187');
     expect(snap.cnpj).toBe('19197157000187');
-    expect(snap.razaoSocial).toBe('NOTORIUM CERTIFICADORA E TECNOLOGIA DE INFORMACAO LTDA');
+    expect(snap.razaoSocial).toBe('BASE CNPJ TECNOLOGIA DA INFORMACAO LTDA');
     expect(snap.porteCodigo).toBe('03');
     expect(snap.naturezaJuridicaCodigo).toBe('2062');
     expect(snap.cnaePrincipal.codigo).toBe('6319400');
@@ -114,10 +114,10 @@ describe('CnpjEnrichmentService', () => {
   });
 
   it('executa failover automático quando provedor primário falha e persiste Cartão CNPJ + CNAEs secundários + QSA', async () => {
-    const baseSnap = normalizeBrasilApiPayload(NOTORIUM_BRASIL_API_FIXTURE, '19197157000187');
+    const baseSnap = normalizeBrasilApiPayload(BASE_CNPJ_BRASIL_API_FIXTURE, '19197157000187');
     const completeSnap: ExternalCnpjSnapshot = {
       ...baseSnap,
-      email: 'marcia@notorium.com.br',
+      email: 'marcia@basecnpj.com.br',
       situacaoEspecial: 'NORMAL',
       dataSituacaoEspecial: '20261101',
       enteFederativo: 'UNIAO',
@@ -142,7 +142,7 @@ describe('CnpjEnrichmentService', () => {
     expect(result.detail.cnaesSecundarios).toHaveLength(3);
     expect(result.detail.cnaesSecundarios[0].codigoFormatado).toBe('62.09-1-00');
     expect(result.detail.cnaesSecundarios[0].descricao).toContain('Suporte técnico');
-    expect(result.detail.email).toBe('marcia@notorium.com.br');
+    expect(result.detail.email).toBe('marcia@basecnpj.com.br');
     expect(result.detail.situacaoEspecial).toBe('NORMAL');
     expect(result.detail.dataSituacaoEspecial).toBe('20261101');
     expect(result.detail.enteFederativo).toBe('UNIAO');
@@ -152,12 +152,12 @@ describe('CnpjEnrichmentService', () => {
   });
 
   it('complementa automaticamente e-mail omitido pelo provedor primário usando o próximo provedor da cadeia', async () => {
-    const primarySnap = normalizeBrasilApiPayload(NOTORIUM_BRASIL_API_FIXTURE, '19197157000187');
+    const primarySnap = normalizeBrasilApiPayload(BASE_CNPJ_BRASIL_API_FIXTURE, '19197157000187');
     expect(primarySnap.email).toBe('');
 
     const complementSnap: ExternalCnpjSnapshot = {
       ...primarySnap,
-      email: 'marcia@notorium.com.br',
+      email: 'marcia@basecnpj.com.br',
     };
 
     const provider1: ExternalCnpjProviderPort = {
@@ -173,7 +173,7 @@ describe('CnpjEnrichmentService', () => {
     const result = await service.enrichOrImportCnpj('19197157000187');
 
     expect(result.provider).toBe('brasilapi+cnpj_ws');
-    expect(result.detail.email).toBe('marcia@notorium.com.br');
+    expect(result.detail.email).toBe('marcia@basecnpj.com.br');
     expect(result.detail.hasEmail).toBe(true);
     expect(result.detail.cnaesSecundarios).toHaveLength(3);
     expect(result.detail.socios).toHaveLength(1);

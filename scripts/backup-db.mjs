@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — CLI de Backup & Restauração Atômica (SQLite / PostgreSQL)
- *
- * Cria snapshots consistentes (SQLite `VACUUM INTO` + gzip + SHA-256 + manifesto JSON)
- * com rotação automática de retenção.
- *
- * Uso:
- *   node scripts/backup-db.mjs create --db data/db/notorium_cnpj.sqlite --out data/backups
- *   node scripts/backup-db.mjs list --out data/backups
- *   node scripts/backup-db.mjs restore --file data/backups/<backup>.sqlite.gz --db data/db/notorium_cnpj.sqlite
- */
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ function parseArgs(argv) {
   const command = argv[2] || 'create';
   const opts = {
     command,
-    dbPath: path.join(ROOT_DIR, 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.join(ROOT_DIR, 'data/db/base_cnpj.sqlite'),
     outDir: path.join(ROOT_DIR, 'data/backups'),
     file: null,
     retention: 10,
@@ -68,7 +68,7 @@ function createBackup(opts) {
   };
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
-  // Rotação de retenção
+   
   const manifests = fs
     .readdirSync(opts.outDir)
     .filter((f) => f.endsWith('.manifest.json'))
@@ -83,7 +83,7 @@ function createBackup(opts) {
       if (fs.existsSync(fullGz)) fs.rmSync(fullGz);
       fs.rmSync(fullM);
     } catch {
-      // ignore malformed manifest
+       
     }
   }
 

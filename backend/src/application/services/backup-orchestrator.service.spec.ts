@@ -18,7 +18,7 @@ describe('BackupOrchestratorService (Strategy + Atomic Snapshot & Restore)', () 
   let orchestrator: BackupOrchestratorService;
 
   beforeEach(async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'notorium-backup-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'base-cnpj-backup-test-'));
     dbPath = path.join(tmpDir, 'test.sqlite');
     backupDir = path.join(tmpDir, 'backups');
 
@@ -52,19 +52,19 @@ describe('BackupOrchestratorService (Strategy + Atomic Snapshot & Restore)', () 
     expect(first.artifact.sha256).toHaveLength(64);
     expect(first.artifact.compressedBytes).toBeGreaterThan(0);
 
-    // Remover dado crítico após backup
+     
     await adapter.execute(`DELETE FROM empresas WHERE cnpj_basico = '55555555'`);
     const gone = await adapter.queryOne(`SELECT * FROM empresas WHERE cnpj_basico = '55555555'`);
     expect(gone).toBeNull();
 
-    // Restaurar backup e confirmar recuperação integral
+     
     await orchestrator.restoreBackup(first.artifact.id);
     const restored = await adapter.queryOne<{ razao_social: string }>(
       `SELECT razao_social FROM empresas WHERE cnpj_basico = '55555555'`,
     );
     expect(restored?.razao_social).toBe('EMPRESA ORIGINAL LTDA');
 
-    // Criar mais 2 backups para validar retenção máxima = 2
+     
     await new Promise((r) => setTimeout(r, 15));
     await orchestrator.createBackup('b2');
     await new Promise((r) => setTimeout(r, 15));
@@ -98,12 +98,12 @@ describe('BackupOrchestratorService (Strategy + Atomic Snapshot & Restore)', () 
 
     const s3 = new S3CompatibleBackupStorage({
       endpoint: 'https://s3.amazonaws.com',
-      bucket: 'notorium-prod',
+      bucket: 'base-cnpj-prod',
       region: 'sa-east-1',
       prefix: '/cnpj/backups/',
     });
     expect(s3.buildObjectKey('snap.sql.gz')).toBe('cnpj/backups/snap.sql.gz');
-    expect(s3.targetSummary).toContain('s3://notorium-prod/cnpj/backups/');
+    expect(s3.targetSummary).toContain('s3://base-cnpj-prod/cnpj/backups/');
   });
 
   it('retorna diagnóstico completo de runtime e guia de migração SQLite -> PostgreSQL', async () => {

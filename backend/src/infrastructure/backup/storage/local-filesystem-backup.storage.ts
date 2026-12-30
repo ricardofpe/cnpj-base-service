@@ -4,14 +4,14 @@ import crypto from 'node:crypto';
 import { BackupArtifact } from '../../../domain/entities/backup.entity';
 import { BackupStoragePort, RawSnapshotResult } from '../../../domain/ports/backup.port';
 
-/**
- * Adapter de armazenamento local de backups em sistema de arquivos com manifesto JSON.
- *
- * Implementação:
- * - Salva o artefato comprimido (`.sqlite.gz` ou `.sql.gz`) acompanhado de `<id>.manifest.json`.
- * - Na leitura (`loadBuffer`), recalcula `SHA-256` via `node:crypto` e falha caso haja corrupção.
- * - `prune(retentionCount)` mantém apenas os N backups mais recentes, removendo os excedentes.
- */
+
+
+
+
+
+
+
+
 export class LocalFilesystemBackupStorage implements BackupStoragePort {
   readonly storageDriver = 'local' as const;
   readonly targetSummary: string;
@@ -73,7 +73,7 @@ export class LocalFilesystemBackupStorage implements BackupStoragePort {
           label: parsed.label,
         });
       } catch {
-        // Ignora manifestos malformados
+         
       }
     }
     return artifacts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

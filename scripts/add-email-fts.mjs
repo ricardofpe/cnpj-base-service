@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-/**
- * Adiciona o índice FTS5 external-content `email_fts` + triggers de sincronização
- * sobre `estabelecimentos.correio_eletronico` para busca instantânea (<10ms)
- * por domínio/sufixo e fuzzy (`email:@notorium.com.br`).
- */
+
+
+
+
+
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const dbPath = path.resolve(process.cwd(), process.argv[2] || 'data/db/notorium_cnpj.sqlite');
+const dbPath = path.resolve(process.cwd(), process.argv[2] || 'data/db/base_cnpj.sqlite');
 const t0 = Date.now();
 console.log(`[add-email-fts] Abrindo ${dbPath}...`);
 
@@ -55,11 +55,11 @@ const sample = db
     SELECT e.cnpj, e.correio_eletronico
     FROM email_fts f
     CROSS JOIN estabelecimentos e ON e.rowid = f.rowid
-    WHERE email_fts MATCH '"notorium"* "com"* "br"*'
+    WHERE email_fts MATCH '"basecnpj"* "com"* "br"*'
     LIMIT 5
   `)
   .all();
 
 db.close();
 console.log(`[add-email-fts] Concluído em ${((Date.now() - t0) / 1000).toFixed(1)}s!`);
-console.log('[add-email-fts] Teste @notorium.com.br:', sample);
+console.log('[add-email-fts] Teste @basecnpj.com.br:', sample);

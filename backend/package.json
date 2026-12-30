@@ -1,5 +1,5 @@
 {
-  "name": "notorium-cnpj-backend",
+  "name": "base-cnpj-backend",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -8,12 +8,18 @@
     "start:dev": "ts-node --transpile-only src/main.ts",
     "test": "jest --runInBand",
     "test:verbose": "jest --runInBand --verbose",
-    "test:cov": "jest --runInBand --coverage"
+    "test:cov": "jest --runInBand --coverage",
+    "searxng:start": "docker compose -f ../searxng/compose.yml up -d",
+    "searxng:stop": "docker compose -f ../searxng/compose.yml down",
+    "searxng:restart": "docker compose -f ../searxng/compose.yml restart",
+    "searxng:logs": "docker compose -f ../searxng/compose.yml logs -f",
+    "searxng:status": "docker compose -f ../searxng/compose.yml ps"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.12",
     "@nestjs/core": "^11.0.12",
     "@nestjs/platform-express": "^11.0.12",
+    "@nestjs/swagger": "^11.4.8",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "dotenv": "^16.4.7",

@@ -57,7 +57,7 @@ describe('AccountantEnrichmentService', () => {
 
     const detail = await cnpjRepo.findCnpjDetail('44444444000144');
     expect(detail?.enrichmentStatus).toBe('enriquecido_manual');
-    expect(detail?.callPriorityScore).toBe(70); // Nenhuma mutação implícita de prioridade
+    expect(detail?.callPriorityScore).toBe(70);  
     expect(detail?.accountant?.nome).toBe('Fernanda Oliveira');
   });
 

@@ -18,10 +18,10 @@ export interface AppConfig {
   s3Prefix: string;
 }
 
-/**
- * Carrega e valida as variáveis de ambiente de banco de dados e backup.
- * Permite alternar SQLite <-> PostgreSQL e Local <-> S3 apenas alterando `.env`.
- */
+
+
+
+
 export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
   dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -32,7 +32,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const rawStorage = (env.BACKUP_STORAGE_DRIVER || 'local').toLowerCase();
   const backupStorageDriver: BackupStorageDriver = rawStorage === 's3' ? 's3' : 'local';
 
-  const defaultDbPath = path.resolve(__dirname, '../../../../data/db/notorium_cnpj.sqlite');
+  const defaultDbPath = path.resolve(__dirname, '../../../../data/db/base_cnpj.sqlite');
   const defaultBackupDir = path.resolve(__dirname, '../../../../data/backups');
 
   return {

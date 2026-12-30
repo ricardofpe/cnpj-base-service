@@ -36,11 +36,11 @@ function formatPhone(ddd: string | null | undefined, tel: string | null | undefi
   return cleanDdd ? `(${cleanDdd}) ${cleanTel}` : cleanTel;
 }
 
-/**
- * Repositório SQL portável (SQLite + PostgreSQL) para gestão de Contadores,
- * enriquecimento explícito de CNPJs (sem alterações implícitas de prioridade)
- * e visualização relacional completa da carteira de clientes de cada contador.
- */
+
+
+
+
+
 @Injectable()
 export class SqlAccountantRepository implements AccountantRepositoryPort {
   constructor(
@@ -126,11 +126,11 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
     };
   }
 
-  /**
-   * Retorna o perfil relacional completo de um contador com insights agregados da sua
-   * carteira de CNPJs (ativos, renovação 1 ano, < 1 ano, distribuição por UF, top CNAEs,
-   * status de contato e lista de empresas vinculadas).
-   */
+  
+
+
+
+
   async findAccountantDetail(accountantId: number): Promise<AccountantDetail | null> {
     const row = await this.db.queryOne<Record<string, unknown>>(
       `
@@ -298,7 +298,7 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
       porteMap.set(pLabel, (porteMap.get(pLabel) || 0) + 1);
     }
 
-    // Carrega sócios (QSA) do próprio escritório contábil (quando cnpj_escritorio existir)
+     
     const cnpjEscritorio = String(row.cnpj_escritorio || '').trim();
     const officeBasico = cnpjEscritorio.replace(/\D/g, '').slice(0, 8);
     let officeSocios: AccountantSocioInsight[] = [];
@@ -347,7 +347,7 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
       officeSocios = Array.from(officeMap.values());
     }
 
-    // Carrega sócios (QSA) presentes nas empresas da carteira desse contador
+     
     const portfolioBasicos = Array.from(
       new Set(linkedCnpjs.map((c) => c.cnpjBasico).filter(Boolean)),
     ).slice(0, 100);
@@ -463,7 +463,7 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
       )
       .slice(0, 60);
 
-    // Sinais comerciais práticos para parceria Notorium com o contador
+     
     const commercialSignals: CommercialInsightSignal[] = [];
     const totalLinked = Number(row.linked_cnpj_count ?? linkedCnpjs.length);
     const renewalCount = nearing1YearCount + anniversary45dCount;
@@ -534,10 +534,10 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
     };
   }
 
-  /**
-   * Realiza enriquecimento explícito do CNPJ com os dados do contador informado,
-   * registrando origem (`manual` ou `csv_import`) e confiança sem alterar pontuações implícitas.
-   */
+  
+
+
+
   async upsertAndLinkToCnpj(
     rawCnpj: string,
     input: UpsertCnpjAccountantInput,
@@ -633,7 +633,7 @@ export class SqlAccountantRepository implements AccountantRepositoryPort {
       );
     }
 
-    // Atualiza apenas o timestamp de auditoria (sem alterar prioridade implicitamente)
+     
     await this.db.execute(
       `UPDATE estabelecimentos SET updated_at = ? WHERE cnpj = ?`,
       [nowIso, cnpj],

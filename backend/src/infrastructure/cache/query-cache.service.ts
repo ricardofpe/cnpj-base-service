@@ -3,15 +3,15 @@ import { LRUCache } from 'lru-cache';
 
 export type CacheNamespace = 'search' | 'detail' | 'facets';
 
-/**
- * Serviço de cache moderno baseado em `lru-cache` (v11) com TTL por domínio,
- * deduplicação de requisições concorrentes (in-flight coalescing) e invalidação explícita.
- *
- * Namespaces:
- * - `search`: 500 entradas, TTL 90s (buscas paginadas, filtros e consultas estruturadas/fuzzy)
- * - `detail`: 1.000 entradas, TTL 120s (Cartão CNPJ + QSA e visões relacionais de contadores)
- * - `facets`: 64 entradas, TTL 15 min (opções de UF, Municípios e Top CNAEs)
- */
+
+
+
+
+
+
+
+
+
 @Injectable()
 export class QueryCacheService {
   private readonly stores: Record<CacheNamespace, LRUCache<string, Record<string, unknown>>>;
@@ -23,11 +23,11 @@ export class QueryCacheService {
     this.stores = {
       search: new LRUCache<string, Record<string, unknown>>({
         max: 500,
-        ttl: 90_000,
+        ttl: 180_000,
       }),
       detail: new LRUCache<string, Record<string, unknown>>({
         max: 1_000,
-        ttl: 120_000,
+        ttl: 180_000,
       }),
       facets: new LRUCache<string, Record<string, unknown>>({
         max: 64,
@@ -36,10 +36,10 @@ export class QueryCacheService {
     };
   }
 
-  /**
-   * Obtém valor do cache LRU ou executa `loader` com deduplicação in-flight
-   * (duas requisições simultâneas para a mesma chave compartilham uma única consulta ao banco).
-   */
+  
+
+
+
   async getOrSet<T>(
     namespace: CacheNamespace,
     key: string,

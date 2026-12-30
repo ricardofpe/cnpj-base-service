@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Download oficial dos Dados Abertos CNPJ (RFB)
- *
- * Fonte oficial descoberta via dados.gov.br:
- *   https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9
- * Endpoint WebDAV público para download direto:
- *   https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/<YYYY-MM>/<Arquivo.zip>
- *
- * Uso:
- *   node scripts/download-rfb.mjs --month 2026-11 --preset minimal
- *   node scripts/download-rfb.mjs --month 2026-11 --preset full
- */
+
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';

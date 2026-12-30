@@ -17,11 +17,11 @@ describe('Database Portability (Hexagonal Ports & Adapters)', () => {
     expect(() => new PostgresDatabaseAdapter('')).toThrow(/DATABASE_URL é obrigatório/);
 
     const pgAdapter = new PostgresDatabaseAdapter(
-      'postgresql://notorium_user:super_secret_123@db.empresa.local:5432/notorium_cnpj',
+      'postgresql://base_cnpj_user:super_secret_123@db.empresa.local:5432/base_cnpj',
     );
     expect(pgAdapter.driver).toBe('postgres');
     expect(pgAdapter.targetSummary).toBe(
-      'postgresql://notorium_user:***@db.empresa.local:5432/notorium_cnpj',
+      'postgresql://base_cnpj_user:***@db.empresa.local:5432/base_cnpj',
     );
     expect(pgAdapter.targetSummary).not.toContain('super_secret_123');
     await pgAdapter.close();
@@ -53,11 +53,11 @@ describe('Database Portability (Hexagonal Ports & Adapters)', () => {
       DATABASE_URL: 'postgresql://app:pwd@rds.internal:5432/cnpj',
       DATABASE_SSL: 'true',
       BACKUP_STORAGE_DRIVER: 's3',
-      BACKUP_S3_BUCKET: 'notorium-backups',
+      BACKUP_S3_BUCKET: 'base-cnpj-backups',
     });
     expect(cloudCfg.databaseDriver).toBe('postgres');
     expect(cloudCfg.postgresSsl).toBe(true);
     expect(cloudCfg.backupStorageDriver).toBe('s3');
-    expect(cloudCfg.s3Bucket).toBe('notorium-backups');
+    expect(cloudCfg.s3Bucket).toBe('base-cnpj-backups');
   });
 });

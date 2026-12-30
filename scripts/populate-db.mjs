@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Script ETL de População do Banco (RFB Dados Abertos)
- *
- * Características:
- * - Streaming direto dos arquivos .zip (zero extração temporária em disco, Linux/Windows)
- * - Conversão nativa ISO-8859-1 (latin1) -> UTF-8
- * - Carrega 100% das 6 tabelas auxiliares (CNAEs, Municípios, Motivos, Naturezas, Países, Qualificações)
- * - Modo `matched` (padrão local): garante junção completa entre Empresas + Estabelecimentos + Simples + Sócios
- *   com limite configurável (--limit 60000) para manter o banco SQLite rápido e leve na máquina local.
- * - Modo `full`: carrega todos os registros presentes nos ZIPs sem corte (indicado para servidor/PostgreSQL).
- * - Calcula automaticamente `call_priority_score` (0..100) para ordenar quem ligar primeiro.
- *
- * Uso:
- *   node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --db data/db/notorium_cnpj.sqlite --limit 60000
- *   node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --mode full
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,11 +27,11 @@ const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 function parseArgs(argv) {
   const opts = {
     rawDir: path.join(ROOT_DIR, 'data/raw/2026-11'),
-    dbPath: path.join(ROOT_DIR, 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.join(ROOT_DIR, 'data/db/base_cnpj.sqlite'),
     schemaPath: path.join(ROOT_DIR, 'database/schema.sqlite.sql'),
     month: '2026-11',
     sourceUrl: 'https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9?dir=/2026-11',
-    mode: 'matched', // 'matched' | 'full'
+    mode: 'matched',  
     limit: 60000,
     onlyActive: false,
     uf: null,
@@ -51,10 +51,10 @@ function parseArgs(argv) {
   return opts;
 }
 
-/**
- * Parser rápido para o formato CSV da Receita Federal:
- * Campos delimitados por `;` e envolvidos por aspas duplas `"` (ISO-8859-1).
- */
+
+
+
+
 export function parseRfbLine(line) {
   const fields = [];
   let current = '';
@@ -97,13 +97,13 @@ export function computeInitialCallPriority({
   email,
 }) {
   let score = 0;
-  if (situacaoCadastral === '02') score += 35; // Ativa
-  else if (situacaoCadastral === '03') score += 5; // Suspensa
+  if (situacaoCadastral === '02') score += 35;  
+  else if (situacaoCadastral === '03') score += 5;  
 
   if (hasPhone) score += 25;
   if (hasEmail) score += 10;
 
-  if (identificadorMatrizFilial === '1') score += 5; // Matriz
+  if (identificadorMatrizFilial === '1') score += 5;  
 
   if (capitalSocial >= 500000) score += 15;
   else if (capitalSocial >= 100000) score += 12;
@@ -182,7 +182,7 @@ async function main() {
 
   const filesProcessed = [];
 
-  // 1. Tabelas auxiliares
+   
   console.log('\n[1/5] Carregando tabelas auxiliares da Receita Federal...');
   const auxMap = [
     ['Cnaes.zip', 'rfb_cnaes'],
@@ -200,10 +200,10 @@ async function main() {
     }
   }
 
-  // 2. Mapear empresas disponíveis nos ZIPs de Empresas*.zip
+   
   console.log('\n[2/5] Indexando Empresas*.zip...');
   const empresaZips = listMatchingZips(opts.rawDir, 'Empresas');
-  const empresaMap = new Map(); // cnpj_basico -> [razao, nat, qual, capital, porte, ente]
+  const empresaMap = new Map();  
   for (const z of empresaZips) {
     filesProcessed.push(path.basename(z));
     await streamZipLines(z, (line) => {
@@ -222,7 +222,7 @@ async function main() {
   }
   console.log(`  [empresas] ${empresaMap.size.toLocaleString('pt-BR')} raízes CNPJ lidas em memória`);
 
-  // 3. Carregar Estabelecimentos*.zip (casando com Empresas no modo matched)
+   
   console.log('\n[3/5] Carregando Estabelecimentos e Empresas correspondentes...');
   const estabZips = listMatchingZips(opts.rawDir, 'Estabelecimentos');
   const insertEmpresa = db.prepare(`
@@ -255,7 +255,7 @@ async function main() {
   let estabCount = 0;
   let empresaInsertedCount = 0;
 
-  // Garantir alta produtividade na amostra local: priorizar empresas ativas + variedade (incluindo contabilidades CNAE 6920601)
+   
   const targetLimit = opts.mode === 'full' ? Number.POSITIVE_INFINITY : opts.limit;
 
   db.exec('BEGIN');
@@ -276,8 +276,8 @@ async function main() {
         if (opts.onlyActive && situacao !== '02') return true;
         if (opts.uf && uf !== opts.uf) return true;
 
-        // No modo matched com limite, manter ~88% de empresas ativas (02) para lista produtiva real
-        // e ~12% de outras situações para permitir testar filtros de situação cadastral
+         
+         
         if (opts.mode === 'matched' && !opts.onlyActive && situacao !== '02' && estabCount % 8 !== 0) {
           return true;
         }
@@ -343,11 +343,11 @@ async function main() {
     throw err;
   }
 
-  // Liberar mapa de empresas da memória antes de ler Simples e Sócios
+   
   empresaMap.clear();
   console.log(`  [ok] Empresas: ${empresaInsertedCount.toLocaleString('pt-BR')} | Estabelecimentos: ${estabCount.toLocaleString('pt-BR')}`);
 
-  // 4. Carregar Simples.zip apenas para as raízes CNPJ carregadas
+   
   console.log('\n[4/5] Carregando Simples Nacional / MEI correspondente...');
   const simplesZips = listMatchingZips(opts.rawDir, 'Simples');
   const insertSimples = db.prepare(`
@@ -377,7 +377,7 @@ async function main() {
   }
   console.log(`  [ok] Simples/MEI: ${simplesCount.toLocaleString('pt-BR')} registros vinculados`);
 
-  // 5. Carregar Socios*.zip apenas para as raízes CNPJ carregadas
+   
   console.log('\n[5/5] Carregando Quadro Societário (Sócios) correspondente...');
   const socioZips = listMatchingZips(opts.rawDir, 'Socios');
   const insertSocio = db.prepare(`

@@ -1,9 +1,9 @@
--- ============================================================================
--- Notorium CNPJ Intelligence — Schema PostgreSQL (espelho 1:1 do schema SQLite)
--- Pronto para migração de máquina local para servidor dedicado / Cloud RDS
--- ============================================================================
 
--- 1. Tabelas Auxiliares (Domínios RFB)
+
+
+
+
+
 CREATE TABLE IF NOT EXISTS rfb_cnaes (
   codigo VARCHAR(10) PRIMARY KEY,
   descricao TEXT NOT NULL
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS rfb_qualificacoes (
   descricao TEXT NOT NULL
 );
 
--- 2. Empresas
+
 CREATE TABLE IF NOT EXISTS empresas (
   cnpj_basico CHAR(8) PRIMARY KEY,
   razao_social TEXT NOT NULL,
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS empresas (
   ente_federativo TEXT
 );
 
--- 3. Simples Nacional e MEI
+
 CREATE TABLE IF NOT EXISTS simples (
   cnpj_basico CHAR(8) PRIMARY KEY,
   opcao_simples CHAR(1),
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS simples (
   data_exclusao_mei VARCHAR(10)
 );
 
--- 4. Estabelecimentos
+
 CREATE TABLE IF NOT EXISTS estabelecimentos (
   cnpj CHAR(14) PRIMARY KEY,
   cnpj_basico CHAR(8) NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS estabelecimentos (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 5. Sócios
+
 CREATE TABLE IF NOT EXISTS socios (
   id BIGSERIAL PRIMARY KEY,
   cnpj_basico CHAR(8) NOT NULL,
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS socios (
   faixa_etaria VARCHAR(4)
 );
 
--- 6. Contadores / Escritórios Contábeis
+
 CREATE TABLE IF NOT EXISTS accountants (
   id BIGSERIAL PRIMARY KEY,
   nome TEXT NOT NULL,
@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS cnpj_accountants (
   PRIMARY KEY (cnpj, accountant_id)
 );
 
--- 7. Histórico de Ligações
+
 CREATE TABLE IF NOT EXISTS call_logs (
   id BIGSERIAL PRIMARY KEY,
   cnpj CHAR(14) NOT NULL REFERENCES estabelecimentos(cnpj) ON DELETE CASCADE,
@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS call_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 8. Auditoria de Ingestão
+
 CREATE TABLE IF NOT EXISTS ingestion_runs (
   id BIGSERIAL PRIMARY KEY,
   reference_month VARCHAR(10) NOT NULL,
@@ -174,7 +174,7 @@ CREATE TABLE IF NOT EXISTS ingestion_runs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 9. Facetas pré-computadas para filtros instantâneos em escala nacional
+
 CREATE TABLE IF NOT EXISTS rfb_facet_states (
   uf CHAR(2) PRIMARY KEY,
   count INTEGER NOT NULL
@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS rfb_facet_municipios (
   PRIMARY KEY (uf, codigo)
 );
 
--- Índices
+
 CREATE INDEX IF NOT EXISTS idx_estab_basico ON estabelecimentos(cnpj_basico);
 CREATE INDEX IF NOT EXISTS idx_estab_sit_phone_inicio ON estabelecimentos(situacao_cadastral, has_phone, data_inicio_atividade DESC);
 CREATE INDEX IF NOT EXISTS idx_estab_uf_inicio ON estabelecimentos(uf, data_inicio_atividade DESC);
@@ -214,7 +214,7 @@ CREATE INDEX IF NOT EXISTS idx_accountants_telefone ON accountants(telefone);
 CREATE INDEX IF NOT EXISTS idx_cnpj_accountants_acc ON cnpj_accountants(accountant_id);
 CREATE INDEX IF NOT EXISTS idx_call_logs_cnpj ON call_logs(cnpj, created_at DESC);
 
--- Índices GIN full-text (equivalente PostgreSQL ao FTS5 do SQLite)
+
 CREATE INDEX IF NOT EXISTS idx_empresas_razao_fts ON empresas USING GIN (to_tsvector('portuguese', coalesce(razao_social, '')));
 CREATE INDEX IF NOT EXISTS idx_estab_fantasia_fts ON estabelecimentos USING GIN (to_tsvector('portuguese', coalesce(nome_fantasia, '')));
 CREATE INDEX IF NOT EXISTS idx_socios_nome_fts ON socios USING GIN (to_tsvector('portuguese', coalesce(nome_socio, '')));

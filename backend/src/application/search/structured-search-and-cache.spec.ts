@@ -38,7 +38,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
     await adapter.execute(`
       INSERT INTO empresas (cnpj_basico, razao_social, natureza_juridica, capital_social, porte_empresa)
       VALUES
-        ('19197157', 'NOTORIUM CERTIFICADORA E TECNOLOGIA DE INFORMACAO LTDA', '2062', 30000, '03'),
+        ('19197157', 'BASE CNPJ TECNOLOGIA DA INFORMACAO LTDA', '2062', 30000, '03'),
         ('09155925', 'DINAMICA SERVICOS ESPECIALIZADOS E CORRETORA DE SEGUROS LTDA', '2062', 50000, '05')
     `);
 
@@ -49,7 +49,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
         uf, municipio_codigo, bairro, cep, ddd1, telefone1, correio_eletronico,
         has_phone, has_email, call_status, call_priority_score
       ) VALUES
-        ('19197157000187', '19197157', '0001', '87', '1', 'NOTORIUM CERTIFICADORA', '02', '20131105', '6319400', 'MG', '4123', 'FUNCIONARIOS', '30110028', '31', '25104040', 'marcia@notorium.com.br', 1, 1, 'nao_contatado', 85),
+        ('19197157000187', '19197157', '0001', '87', '1', 'BASE CNPJ', '02', '20131105', '6319400', 'MG', '4123', 'FUNCIONARIOS', '30110028', '31', '25104040', 'marcia@basecnpj.com.br', 1, 1, 'nao_contatado', 85),
         ('09155925000186', '09155925', '0001', '86', '1', 'CERTMIDIA', '02', '20071024', '6319400', 'MG', '4123', 'SANTA EFIGENIA', '30150322', '31', '32749340', 'contato@certmidia.com.br', 1, 1, 'nao_contatado', 80)
     `);
 
@@ -67,18 +67,18 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
 
   it('interpreta operadores especiais combinados via search-query-parser com e sem aspas', () => {
     const parsed = parseStructuredSearch(
-      'socio:marcia aparecida email:@notorium.com.br uf:mg',
+      'socio:marcia aparecida email:@basecnpj.com.br uf:mg',
     );
     expect(parsed.hasSpecialOperators).toBe(true);
     expect(parsed.socios).toEqual(['marcia aparecida']);
-    expect(parsed.emails).toEqual(['@notorium.com.br']);
+    expect(parsed.emails).toEqual(['@basecnpj.com.br']);
     expect(parsed.ufs).toEqual(['MG']);
-    expect(buildEmailFtsQuery('@notorium.com.br')).toBe('"notorium"*');
+    expect(buildEmailFtsQuery('@basecnpj.com.br')).toBe('"basecnpj"*');
   });
 
-  it('combina socio: e email:@notorium.com.br em interseção exata retornando matchedSocioName e matchedEmail', async () => {
+  it('combina socio: e email:@basecnpj.com.br em interseção exata retornando matchedSocioName e matchedEmail', async () => {
     const res = await service.searchProspects({
-      search: 'socio:marcia email:@notorium.com.br',
+      search: 'socio:marcia email:@basecnpj.com.br',
       page: 1,
       pageSize: 10,
     });
@@ -88,7 +88,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
     expect(res.items[0].matchedSocioName).toBe(
       'MARCIA APARECIDA QUEIROZ CAMPOS MARCELO CAVALCANTI',
     );
-    expect(res.items[0].matchedEmail).toBe('marcia@notorium.com.br');
+    expect(res.items[0].matchedEmail).toBe('marcia@basecnpj.com.br');
   });
 
   it('tolera erros de digitação (fuzzy Fuse.js) tanto no sufixo de e-mail quanto no nome do sócio', async () => {
@@ -101,7 +101,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
     expect(fuzzyEmail.items[0].cnpj).toBe('19197157000187');
 
     const fuzzyCombined = await service.searchProspects({
-      search: 'socio:marcia aparecdia email:@notorium.com.br',
+      search: 'socio:marcia aparecdia email:@basecnpj.com.br',
       page: 1,
       pageSize: 10,
     });
@@ -113,18 +113,18 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
     const spy = jest.spyOn(repo, 'searchCnpjs');
 
     const [first, second] = await Promise.all([
-      service.searchProspects({ search: 'email:@notorium.com.br', page: 1, pageSize: 10 }),
-      service.searchProspects({ search: 'email:@notorium.com.br', page: 1, pageSize: 10 }),
+      service.searchProspects({ search: 'email:@basecnpj.com.br', page: 1, pageSize: 10 }),
+      service.searchProspects({ search: 'email:@basecnpj.com.br', page: 1, pageSize: 10 }),
     ]);
     expect(first.total).toBe(1);
     expect(second.total).toBe(1);
     expect(spy).toHaveBeenCalledTimes(1);
 
-    await service.searchProspects({ search: 'email:@notorium.com.br', page: 1, pageSize: 10 });
+    await service.searchProspects({ search: 'email:@basecnpj.com.br', page: 1, pageSize: 10 });
     expect(spy).toHaveBeenCalledTimes(1);
     expect(cache.getStats().hits).toBeGreaterThanOrEqual(2);
 
-    // Mutação invalida o cache de busca/detalhe automaticamente
+     
     await service.logCall({
       cnpj: '19197157000187',
       outcome: 'interessado',
@@ -133,7 +133,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
     });
 
     const refreshed = await service.searchProspects({
-      search: 'email:@notorium.com.br',
+      search: 'email:@basecnpj.com.br',
       page: 1,
       pageSize: 10,
     });
@@ -142,7 +142,7 @@ describe('Busca Estruturada/Fuzzy (search-query-parser + Fuse.js), Cache LRU e W
   });
 
   it('executa leituras paralelas sem bloquear o event loop no Worker Thread Pool (Piscina)', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'notorium-pool-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'base-cnpj-pool-'));
     const dbFile = path.join(tmpDir, 'worker-test.sqlite');
     const fileAdapter = new SqliteDatabaseAdapter(dbFile);
     try {

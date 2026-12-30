@@ -14,13 +14,13 @@ import { PostgresBackupProvider } from './providers/postgres-backup.provider';
 import { LocalFilesystemBackupStorage } from './storage/local-filesystem-backup.storage';
 import { S3CompatibleBackupStorage } from './storage/s3-compatible-backup.storage';
 
-/**
- * Módulo NestJS que implementa o Strategy Pattern para provedores e destinos de backup.
- *
- * Seleciona automaticamente:
- * - `BACKUP_PROVIDER`: `SqliteBackupProvider` ou `PostgresBackupProvider` conforme `DATABASE_DRIVER`.
- * - `BACKUP_STORAGE`: `LocalFilesystemBackupStorage` ou `S3CompatibleBackupStorage` conforme `BACKUP_STORAGE_DRIVER`.
- */
+
+
+
+
+
+
+
 @Module({
   providers: [
     {

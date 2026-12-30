@@ -12,15 +12,15 @@ import {
 } from '../../domain/ports/tokens';
 import { AppConfig } from '../../infrastructure/config/app-config';
 
-/**
- * Orquestrador de Backups e Diagnóstico de Migração de Banco de Dados.
- *
- * Implementação:
- * - Combina os Strategy Ports `BackupProviderPort` (SQLite `VACUUM INTO` ou PostgreSQL `pg_dump`)
- *   e `BackupStoragePort` (Filesystem local ou S3-compatível).
- * - Aplica política automática de retenção (`prune`) após cada backup criado.
- * - Expõe status da conexão ativa (`ping`) e roteiro de transição SQLite -> PostgreSQL.
- */
+
+
+
+
+
+
+
+
+
 @Injectable()
 export class BackupOrchestratorService {
   constructor(
@@ -31,9 +31,9 @@ export class BackupOrchestratorService {
     @Inject(BACKUP_STORAGE) private readonly backupStorage: BackupStoragePort,
   ) {}
 
-  /**
-   * Gera um novo backup comprimido + SHA-256, grava no storage configurado e aplica rotação.
-   */
+  
+
+
   async createBackup(label?: string): Promise<{ artifact: BackupArtifact; prunedCount: number }> {
     const snapshot = await this.backupProvider.createCompressedSnapshot(label);
     const artifact = await this.backupStorage.save(snapshot, label);
@@ -41,26 +41,26 @@ export class BackupOrchestratorService {
     return { artifact, prunedCount };
   }
 
-  /**
-   * Lista os backups disponíveis no destino de armazenamento configurado.
-   */
+  
+
+
   async listBackups(): Promise<BackupArtifact[]> {
     return this.backupStorage.list();
   }
 
-  /**
-   * Valida integridade SHA-256 de um backup e restaura no banco de dados ativo.
-   */
+  
+
+
   async restoreBackup(backupId: string): Promise<{ restored: BackupArtifact }> {
     const { artifact, buffer } = await this.backupStorage.loadBuffer(backupId);
     await this.backupProvider.restoreFromCompressedBuffer(buffer);
     return { restored: artifact };
   }
 
-  /**
-   * Retorna informações de runtime sobre o adapter de banco ativo, storage de backup,
-   * último lote RFB ingerido e passos exatos para migrar de local para remoto.
-   */
+  
+
+
+
   async getDatabaseRuntimeInfo(): Promise<DatabaseRuntimeInfo> {
     const [healthy, lastIngestion] = await Promise.all([
       this.dbAdapter.ping(),
@@ -83,7 +83,7 @@ export class BackupOrchestratorService {
         availableAdapters: ['sqlite', 'postgres'],
         switchSteps: [
           '1. Provisione PostgreSQL no servidor destino e execute database/schema.postgres.sql.',
-          '2. Migre os dados com pgloader data/db/notorium_cnpj.sqlite "$DATABASE_URL" (ou reimporte os ZIPs).',
+          '2. Migre os dados com pgloader data/db/base_cnpj.sqlite "$DATABASE_URL" (ou reimporte os ZIPs).',
           '3. Altere DATABASE_DRIVER=postgres e DATABASE_URL=... no arquivo .env.',
           '4. (Opcional) Altere BACKUP_STORAGE_DRIVER=s3 e BACKUP_S3_BUCKET=... para backups em nuvem.',
           '5. Reinicie o servidor NestJS — zero alterações no código de negócio ou na UI.',

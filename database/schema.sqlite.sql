@@ -1,14 +1,14 @@
--- ============================================================================
--- Notorium CNPJ Intelligence — Schema SQLite (espelho 1:1 do schema PostgreSQL)
--- Fonte oficial: Receita Federal do Brasil — Dados Abertos CNPJ
--- ============================================================================
+
+
+
+
 
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
 PRAGMA cache_size = -64000;
 
--- 1. Tabelas Auxiliares (Domínios RFB)
+
 CREATE TABLE IF NOT EXISTS rfb_cnaes (
   codigo TEXT PRIMARY KEY,
   descricao TEXT NOT NULL
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS rfb_qualificacoes (
   descricao TEXT NOT NULL
 );
 
--- 2. Empresas (Dados cadastrais da Matriz / Raiz do CNPJ - 8 dígitos)
+
 CREATE TABLE IF NOT EXISTS empresas (
   cnpj_basico TEXT PRIMARY KEY,
   razao_social TEXT NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS empresas (
   ente_federativo TEXT
 );
 
--- 3. Simples Nacional e MEI
+
 CREATE TABLE IF NOT EXISTS simples (
   cnpj_basico TEXT PRIMARY KEY,
   opcao_simples TEXT,
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS simples (
   data_exclusao_mei TEXT
 );
 
--- 4. Estabelecimentos (CNPJ completo de 14 dígitos: basico + ordem + dv)
+
 CREATE TABLE IF NOT EXISTS estabelecimentos (
   cnpj TEXT PRIMARY KEY,
   cnpj_basico TEXT NOT NULL,
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS estabelecimentos (
   data_situacao_especial TEXT,
   external_enriched_at TEXT,
   external_enriched_source TEXT,
-  -- Colunas derivadas para filtros produtivos de prospecção
+  
   has_phone INTEGER NOT NULL DEFAULT 0,
   has_email INTEGER NOT NULL DEFAULT 0,
   call_status TEXT NOT NULL DEFAULT 'nao_contatado',
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS estabelecimentos (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 5. Sócios (Quadro Societário e Administradores - QSA)
+
 CREATE TABLE IF NOT EXISTS socios (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   cnpj_basico TEXT NOT NULL,
@@ -120,7 +120,7 @@ CREATE TABLE IF NOT EXISTS socios (
   faixa_etaria TEXT
 );
 
--- 6. Contadores / Escritórios Contábeis (Camada de Enriquecimento)
+
 CREATE TABLE IF NOT EXISTS accountants (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nome TEXT NOT NULL,
@@ -132,14 +132,14 @@ CREATE TABLE IF NOT EXISTS accountants (
   email TEXT,
   uf TEXT,
   municipio TEXT,
-  origem TEXT NOT NULL DEFAULT 'manual', -- 'rfb_cnae_contabil' | 'rfb_email_cluster' | 'rfb_phone_cluster' | 'manual' | 'csv_import'
-  confianca INTEGER NOT NULL DEFAULT 50, -- 0..100
+  origem TEXT NOT NULL DEFAULT 'manual', 
+  confianca INTEGER NOT NULL DEFAULT 50, 
   observacoes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Relacionamento N:N entre CNPJs (estabelecimentos) e Contadores
+
 CREATE TABLE IF NOT EXISTS cnpj_accountants (
   cnpj TEXT NOT NULL,
   accountant_id INTEGER NOT NULL,
@@ -153,12 +153,12 @@ CREATE TABLE IF NOT EXISTS cnpj_accountants (
   FOREIGN KEY (accountant_id) REFERENCES accountants(id) ON DELETE CASCADE
 );
 
--- 7. Histórico de Ligações / Prospecção Ativa
+
 CREATE TABLE IF NOT EXISTS call_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   cnpj TEXT NOT NULL,
   accountant_id INTEGER,
-  outcome TEXT NOT NULL, -- 'nao_atendeu' | 'caixa_postal' | 'contato_contador' | 'contato_socio' | 'interessado' | 'callback' | 'descartado' | 'convertido'
+  outcome TEXT NOT NULL, 
   contacted_person TEXT,
   phone_used TEXT,
   notes TEXT,
@@ -169,13 +169,13 @@ CREATE TABLE IF NOT EXISTS call_logs (
   FOREIGN KEY (accountant_id) REFERENCES accountants(id) ON DELETE SET NULL
 );
 
--- 8. Metadados de Ingestão (auditoria de lotes mensais da RFB)
+
 CREATE TABLE IF NOT EXISTS ingestion_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   reference_month TEXT NOT NULL,
   source_url TEXT,
   mode TEXT NOT NULL,
-  files_processed TEXT NOT NULL, -- JSON array
+  files_processed TEXT NOT NULL, 
   empresas_count INTEGER NOT NULL DEFAULT 0,
   estabelecimentos_count INTEGER NOT NULL DEFAULT 0,
   socios_count INTEGER NOT NULL DEFAULT 0,
@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS ingestion_runs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 9. Facetas pré-computadas para filtros instantâneos em escala nacional (30M+ CNPJs)
+
 CREATE TABLE IF NOT EXISTS rfb_facet_states (
   uf TEXT PRIMARY KEY,
   count INTEGER NOT NULL
@@ -205,7 +205,7 @@ CREATE TABLE IF NOT EXISTS rfb_facet_municipios (
   PRIMARY KEY (uf, codigo)
 );
 
--- Índices otimizados para filtros produtivos de prospecção em escala nacional
+
 CREATE INDEX IF NOT EXISTS idx_estab_basico ON estabelecimentos(cnpj_basico);
 CREATE INDEX IF NOT EXISTS idx_estab_sit_phone_inicio ON estabelecimentos(situacao_cadastral, has_phone, data_inicio_atividade DESC);
 CREATE INDEX IF NOT EXISTS idx_estab_uf_inicio ON estabelecimentos(uf, data_inicio_atividade DESC);
@@ -225,8 +225,8 @@ CREATE INDEX IF NOT EXISTS idx_accountants_telefone ON accountants(telefone);
 CREATE INDEX IF NOT EXISTS idx_cnpj_accountants_acc ON cnpj_accountants(accountant_id);
 CREATE INDEX IF NOT EXISTS idx_call_logs_cnpj ON call_logs(cnpj, created_at DESC);
 
--- 10. Índices FTS5 (External-Content) para Busca Profunda instantânea (<10ms)
---     por Razão Social, Nome Fantasia e Nome de Sócio/Administrador (QSA)
+
+
 CREATE VIRTUAL TABLE IF NOT EXISTS empresas_fts USING fts5(
   razao_social,
   content='empresas',

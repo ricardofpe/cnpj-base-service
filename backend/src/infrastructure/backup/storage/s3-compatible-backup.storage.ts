@@ -8,16 +8,16 @@ export interface S3StorageOptions {
   prefix: string;
 }
 
-/**
- * Adapter de armazenamento S3-compatível (AWS S3, Cloudflare R2, MinIO, Backblaze B2).
- *
- * Implementação:
- * - Mantém o contrato `BackupStoragePort` idêntico ao `LocalFilesystemBackupStorage`,
- *   permitindo transicionar backups locais para object storage apenas via `.env`
- *   (`BACKUP_STORAGE_DRIVER=s3`).
- * - Limites/falhas: requer `BACKUP_S3_BUCKET` configurado e credenciais/endpoint válidos
- *   para envio HTTP/SDK ao provedor S3.
- */
+
+
+
+
+
+
+
+
+
+
 export class S3CompatibleBackupStorage implements BackupStoragePort {
   readonly storageDriver = 's3' as const;
   readonly targetSummary: string;

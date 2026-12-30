@@ -10,15 +10,15 @@ import {
 import { CreateCallLogInput } from '../entities/accountant.entity';
 import { ExternalCnpjSnapshot } from './external-cnpj.port';
 
-/**
- * Repository Port para consulta produtiva de CNPJs, estatísticas de prospecção,
- * persistência de enriquecimento completo (Cartão CNPJ + QSA) e histórico de contatos.
- */
+
+
+
+
 export interface CnpjRepositoryPort {
   searchCnpjs(filter: CnpjSearchFilter): Promise<PaginatedResult<CnpjListItem>>;
   findCnpjDetail(cnpj: string): Promise<CnpjDetail | null>;
   upsertEnrichedSnapshot(snapshot: ExternalCnpjSnapshot, providerName: string): Promise<void>;
-  getProspectStats(): Promise<ProspectStats>;
+  getProspectStats(uf: string): Promise<ProspectStats>;
   getFilterOptions(uf?: string): Promise<FilterOptions>;
   recordCallLog(input: CreateCallLogInput): Promise<CallLogRecord>;
   getLastIngestionRun(): Promise<{

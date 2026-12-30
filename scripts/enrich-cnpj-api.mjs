@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Enriquecimento / Importação via APIs Públicas Oficiais (Zero CAPTCHA)
- *
- * Cadeia multi-provedor com failover automático:
- *   1) BrasilAPI    (https://brasilapi.com.br/api/cnpj/v1/:cnpj)
- *   2) MinhaReceita (https://minhareceita.org/:cnpj)
- *   3) Publica CNPJ.ws (https://publica.cnpj.ws/cnpj/:cnpj)
- *
- * Uso:
- *   node scripts/enrich-cnpj-api.mjs --cnpj 19197157000187
- *   node scripts/enrich-cnpj-api.mjs --missing-qsa --limit 20 --delay 1200
- */
+
+
+
+
+
+
+
+
+
+
+
+
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 function parseArgs(argv) {
   const opts = {
-    dbPath: path.join(ROOT_DIR, 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.join(ROOT_DIR, 'data/db/base_cnpj.sqlite'),
     cnpj: null,
     missingQsa: false,
     limit: 20,

@@ -9,15 +9,15 @@ import { BackupProviderPort, RawSnapshotResult } from '../../../domain/ports/bac
 
 const execFileAsync = promisify(execFile);
 
-/**
- * Estratégia de backup para instâncias PostgreSQL remotas ou em servidor dedicado.
- *
- * Implementação:
- * - Aciona `pg_dump --format=plain --no-owner --no-acl` via `node:child_process.execFile`.
- * - Comprime a saída com `node:zlib.gzipSync` e gera hash de integridade `SHA-256`.
- * - Na restauração, descompacta e executa via `psql` apontando para `DATABASE_URL`.
- * - Limites/falhas: requer os binários `pg_dump` e `psql` disponíveis no PATH do servidor.
- */
+
+
+
+
+
+
+
+
+
 export class PostgresBackupProvider implements BackupProviderPort {
   readonly driver = 'postgres' as const;
 

@@ -49,11 +49,11 @@ const MULTI_WORD_OPERATORS = new Set<string>([
   'contador',
 ]);
 
-/**
- * Interpreta consultas estruturadas estilo Gmail/GitHub via `search-query-parser`,
- * suportando operadores especiais combinados (`socio:marcia aparecida email:@notorium.com.br`,
- * `empresa:notorium uf:mg`, `cnae:6319`, etc.) com ou sem aspas.
- */
+
+
+
+
+
 export function parseStructuredSearch(rawQuery: string): ParsedStructuredSearch {
   const raw = (rawQuery || '').trim();
   const empty: ParsedStructuredSearch = {
@@ -102,8 +102,8 @@ export function parseStructuredSearch(rawQuery: string): ParsedStructuredSearch 
     } else if (typeof item.text === 'string' && item.text.trim()) {
       const piece = item.text.trim();
       const prev = tokens[tokens.length - 1];
-      // Se o usuário digitou `socio:marcia aparecida email:@notorium.com.br` sem aspas,
-      // anexa palavras soltas seguintes ao operador de nome imediatamente anterior.
+       
+       
       if (prev && MULTI_WORD_OPERATORS.has(prev.keyword)) {
         prev.value = `${prev.value} ${piece}`.trim();
       } else {
@@ -158,10 +158,10 @@ export function parseStructuredSearch(rawQuery: string): ParsedStructuredSearch 
   return result;
 }
 
-/**
- * Converte texto livre ou domínio de e-mail (ex: "@notorium.com.br", "Márcia Aparecida")
- * em expressão FTS5 segura com prefix matching em cada token.
- */
+
+
+
+
 export function buildSafeFtsQuery(raw: string, maxPrefixLen?: number): string {
   const normalized = (raw || '')
     .normalize('NFD')
@@ -200,12 +200,12 @@ const EMAIL_TLD_STOPWORDS = new Set([
   'io',
 ]);
 
-/**
- * Gera expressão FTS5 ultrarrápida para consultas de e-mail (`email:@notorium.com.br`),
- * removendo TLDs de altíssima frequência (`com`, `br`) da busca FTS5 quando há um domínio
- * específico (`notorium`), evitando varrer listas invertidas de 12M+ ocorrências.
- * A validação exata do sufixo `.com.br` continua sendo aplicada em memória/Fuse.js.
- */
+
+
+
+
+
+
 export function buildEmailFtsQuery(raw: string): string {
   const normalized = (raw || '')
     .normalize('NFD')
@@ -221,11 +221,11 @@ export function buildEmailFtsQuery(raw: string): string {
   return chosen.map((t) => `"${t.replace(/"/g, '')}"*`).join(' ');
 }
 
-/**
- * Gera expressão FTS5 relaxada (stem dos primeiros caracteres) para recuperação fuzzy
- * quando o usuário comete um erro de digitação (ex: `@notoriun.com.br` -> `"notor"*`,
- * `aparecdia` -> `"apar"*`) antes da reordenação fuzzy via `Fuse.js`.
- */
+
+
+
+
+
 export function buildFuzzyStemFtsQuery(raw: string): string {
   const normalized = (raw || '')
     .normalize('NFD')
@@ -247,10 +247,10 @@ export function buildFuzzyStemFtsQuery(raw: string): string {
     .join(' ');
 }
 
-/**
- * Reordena e filtra candidatos recuperados do SQLite/PostgreSQL utilizando `Fuse.js`
- * para busca fuzzy tolerante a typos e correspondência de sufixos (ex: `@notorium.com.br`).
- */
+
+
+
+
 export function fuzzyRankItems<T>(
   items: T[],
   query: string,

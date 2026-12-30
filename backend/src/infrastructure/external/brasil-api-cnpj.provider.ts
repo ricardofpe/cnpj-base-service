@@ -25,10 +25,10 @@ function padCode(val: unknown, length: number): string {
   return digits.padStart(length, '0').slice(0, length);
 }
 
-/**
- * Normaliza o payload padrão BrasilAPI / MinhaReceita (ambos seguem o mesmo schema RFB)
- * para `ExternalCnpjSnapshot` completo com Cartão CNPJ, CNAEs secundários e QSA.
- */
+
+
+
+
 export function normalizeBrasilApiPayload(
   raw: Record<string, unknown>,
   fallbackCnpj: string,
@@ -108,21 +108,21 @@ export function normalizeBrasilApiPayload(
   };
 }
 
-/**
- * Provedor público BrasilAPI (`https://brasilapi.com.br/api/cnpj/v1/:cnpj`).
- *
- * Implementação:
- * - Usa `fetch` nativo do Node.js com `AbortSignal.timeout(10000)` sem necessidade de CAPTCHA ou API key.
- * - Retorna Cartão CNPJ completo, atividades secundárias e QSA oficial da RFB.
- * - Falha lançando Error em status HTTP != 200 (ex: 404 ou 429) para ativar failover automático.
- */
+
+
+
+
+
+
+
+
 export class BrasilApiCnpjProvider implements ExternalCnpjProviderPort {
   readonly providerName = 'brasilapi';
 
   async fetchByCnpj(cnpj: string): Promise<ExternalCnpjSnapshot> {
     const clean = cnpj.replace(/\D/g, '');
     const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${clean}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NotoriumCnpjIntelligence/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'BaseCnpjService/1.0' },
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {

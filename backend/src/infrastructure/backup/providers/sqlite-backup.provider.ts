@@ -7,17 +7,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { BackupProviderPort, RawSnapshotResult } from '../../../domain/ports/backup.port';
 import { SqliteDatabaseAdapter } from '../../database/sqlite/sqlite-database.adapter';
 
-/**
- * Estratégia de backup atômico para bancos SQLite locais.
- *
- * Implementação:
- * - Executa `VACUUM INTO` em uma conexão read-only `node:sqlite` para gerar snapshot
- *   consistente a quente (mesmo com WAL ativo e consultas simultâneas).
- * - Comprime com `node:zlib.gzipSync` (nível 6) e calcula digest `SHA-256` via `node:crypto`.
- * - Na restauração, descompacta com `gunzipSync`, substitui o arquivo SQLite de forma segura
- *   e reabre o `SqliteDatabaseAdapter`.
- * - Limites/falhas: requer permissão de escrita em `os.tmpdir()` e no diretório do banco SQLite.
- */
+
+
+
+
+
+
+
+
+
+
+
 export class SqliteBackupProvider implements BackupProviderPort {
   readonly driver = 'sqlite' as const;
 

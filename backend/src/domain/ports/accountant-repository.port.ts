@@ -5,10 +5,10 @@ import {
 } from '../entities/accountant.entity';
 import { PaginatedResult } from '../entities/cnpj.entity';
 
-/**
- * Repository Port para gestão de Contadores / Escritórios Contábeis,
- * visão relacional da carteira de CNPJs vinculados e enriquecimento explícito.
- */
+
+
+
+
 export interface AccountantRepositoryPort {
   listAccountants(params: {
     search?: string;

@@ -9,18 +9,19 @@ import {
 import { DatabaseAdapterPort } from '../../domain/ports/database.port';
 import { AppConfig, loadAppConfig } from '../config/app-config';
 import { SqliteDatabaseAdapter } from './sqlite/sqlite-database.adapter';
+import { recoverRfbSwap } from './sqlite/rfb-update-files';
 import { PostgresDatabaseAdapter } from './postgres/postgres-database.adapter';
 import { SqlCnpjRepository } from './repositories/sql-cnpj.repository';
 import { SqlAccountantRepository } from './repositories/sql-accountant.repository';
 import { SqlSocioRepository } from './repositories/sql-socio.repository';
 
-/**
- * Módulo NestJS responsável pela Fábrica Abstrata (Abstract Factory) de persistência.
- *
- * Seleciona em tempo de inicialização o `DatabaseAdapterPort` conforme `DATABASE_DRIVER`
- * (`sqlite` para máquina local ou `postgres` para servidor remoto/cloud), mantendo os
- * serviços de aplicação e controllers completamente isolados do motor de banco.
- */
+
+
+
+
+
+
+
 @Global()
 @Module({
   providers: [
@@ -35,6 +36,7 @@ import { SqlSocioRepository } from './repositories/sql-socio.repository';
         if (config.databaseDriver === 'postgres') {
           return new PostgresDatabaseAdapter(config.postgresUrl, config.postgresSsl);
         }
+        recoverRfbSwap(config.sqliteDbPath);
         return new SqliteDatabaseAdapter(config.sqliteDbPath);
       },
     },

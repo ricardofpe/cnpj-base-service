@@ -14,18 +14,18 @@ import {
 import { CNPJ_REPOSITORY, EXTERNAL_CNPJ_PROVIDERS } from '../../domain/ports/tokens';
 import { QueryCacheService } from '../../infrastructure/cache/query-cache.service';
 
-/**
- * Serviço de aplicação responsável pelo enriquecimento/importação ao vivo do Cartão CNPJ
- * completo (atividades principais e secundárias, situação especial, EFR, porte, endereço,
- * contato) e Quadro de Sócios e Administradores (QSA).
- *
- * Implementação:
- * - Executa Chain of Responsibility sobre `EXTERNAL_CNPJ_PROVIDERS` (BrasilAPI -> MinhaReceita -> CNPJ.ws)
- *   com failover automático quando um provedor falha ou retorna rate-limit.
- * - Quando o provedor vencedor omite campos opcionais (ex: e-mail omitido pelo espelho BrasilAPI),
- *   complementa automaticamente com os provedores seguintes da cadeia sem interromper em caso de rate-limit.
- * - Persiste todos os dados normalizados (incluindo CNAEs secundários e QSA) via `CnpjRepositoryPort`.
- */
+
+
+
+
+
+
+
+
+
+
+
+
 @Injectable()
 export class CnpjEnrichmentService {
   constructor(
@@ -35,10 +35,10 @@ export class CnpjEnrichmentService {
     @Optional() private readonly cache?: QueryCacheService,
   ) {}
 
-  /**
-   * Busca um CNPJ (14 dígitos) nos provedores públicos oficiais, grava/atualiza o Cartão CNPJ
-   * completo e o QSA no banco de dados ativo e retorna o dossiê atualizado.
-   */
+  
+
+
+
   async enrichOrImportCnpj(
     rawCnpj: string,
   ): Promise<{ provider: string; detail: CnpjDetail }> {
@@ -73,8 +73,8 @@ export class CnpjEnrichmentService {
 
     const usedProviders = [primaryProviderName];
 
-    // Complemento inteligente: alguns espelhos (ex: BrasilAPI) omitem e-mail por padrão.
-    // Se faltar e-mail ou telefone, tentamos complementar nos próximos provedores da cadeia.
+     
+     
     const needsComplement =
       !primarySnapshot.email || (!primarySnapshot.telefone1 && !primarySnapshot.telefone2);
     if (needsComplement && primaryIndex + 1 < this.providers.length) {
@@ -117,7 +117,7 @@ export class CnpjEnrichmentService {
             break;
           }
         } catch {
-          // Provedor complementar indisponível ou em rate-limit: segue com o snapshot primário.
+           
         }
       }
     }

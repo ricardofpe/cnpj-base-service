@@ -1,10 +1,10 @@
 import { Pool } from 'pg';
 import { DatabaseAdapterPort } from '../../../domain/ports/database.port';
 
-/**
- * Converte placeholders posicionais `?` (padrão interno dos repositórios)
- * para placeholders `$1, $2, ...` exigidos pelo driver `pg` do PostgreSQL.
- */
+
+
+
+
 export function convertPlaceholdersToPostgres(sql: string): string {
   let idx = 0;
   return sql.replace(/\?/g, () => {
@@ -13,17 +13,17 @@ export function convertPlaceholdersToPostgres(sql: string): string {
   });
 }
 
-/**
- * Adapter de banco de dados remoto/servidor baseado no driver oficial `pg` (`Pool`).
- *
- * Implementação:
- * - Gerencia connection pool via `pg.Pool` com suporte opcional a SSL (`DATABASE_SSL=true`).
- * - Traduz automaticamente placeholders `?` para `$1..$n` via `convertPlaceholdersToPostgres`.
- * - Inputs: `connectionString` (`DATABASE_URL`) e SQL parametrizado.
- * - Outputs: linhas tipadas (`query`/`queryOne`), contagem de linhas afetadas (`execute`) e healthcheck (`ping`).
- * - Limites/falhas: exige que `DATABASE_URL` seja fornecido quando `DATABASE_DRIVER=postgres`
- *   e que `database/schema.postgres.sql` esteja aplicado no banco de destino.
- */
+
+
+
+
+
+
+
+
+
+
+
 export class PostgresDatabaseAdapter implements DatabaseAdapterPort {
   readonly driver = 'postgres' as const;
   readonly targetSummary: string;

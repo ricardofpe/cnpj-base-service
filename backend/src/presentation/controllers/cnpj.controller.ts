@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import {
   CallLogRecord,
   CallStatus,
@@ -10,6 +11,7 @@ import {
   ProspectPreset,
   ProspectStats,
 } from '../../domain/entities/cnpj.entity';
+import { presenceStatuses, PresenceStatus } from '../../application/services/digital-presence.service';
 import { CreateCallLogInput } from '../../domain/entities/accountant.entity';
 import { CnpjProspectingService } from '../../application/services/cnpj-prospecting.service';
 import { CnpjEnrichmentService } from '../../application/services/cnpj-enrichment.service';
@@ -26,9 +28,10 @@ function parseOptionalNumber(val?: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-/**
- * Controller REST de Prospecção e Consulta de CNPJs (`/api/cnpjs`).
- */
+
+
+
+@ApiTags('CNPJs')
 @Controller('api/cnpjs')
 export class CnpjController {
   constructor(
@@ -36,14 +39,16 @@ export class CnpjController {
     private readonly enrichmentService: CnpjEnrichmentService,
   ) {}
 
-  /**
-   * GET /api/cnpjs — Lista paginada de CNPJs com filtros granulares de localização
-   * (`uf`, `municipioCodigo`, `bairro`, `cepPrefix`), ciclo de vida (`preset`, `openedAfter`,
-   * `openedBefore`), perfil fiscal (`cnae`, `porte`, `simples`, `excludeMei`, `matrizOnly`),
-   * relacionamento (`accountantId`, `hasAccountant`, `enrichmentStatus`) e contato (`hasPhone`, `callStatus`).
-   */
+  
+
+
+
+
+
   @Get()
   async searchCnpjs(
+    @Query('presence') presence?: PresenceStatus,
+    @Query('quickBrowse') quickBrowse?: string,
     @Query('search') search?: string,
     @Query('preset') preset?: ProspectPreset,
     @Query('uf') uf?: string,
@@ -72,7 +77,10 @@ export class CnpjController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ): Promise<PaginatedResult<CnpjListItem>> {
+    if (presence !== undefined && !presenceStatuses.includes(presence)) throw new BadRequestException('Presença digital inválida.');
     return this.prospectingService.searchProspects({
+      presence,
+      quickBrowse: parseOptionalBool(quickBrowse),
       search,
       preset,
       uf,
@@ -104,8 +112,17 @@ export class CnpjController {
   }
 
   @Get('stats')
-  async getStats(): Promise<ProspectStats> {
-    return this.prospectingService.getStats();
+  async getStats(@Query('uf') uf?: string): Promise<ProspectStats> {
+    const normalizedUf = (uf || '').trim().toUpperCase();
+    const validUfs = new Set([
+      'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
+      'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
+      'SP', 'SE', 'TO',
+    ]);
+    if (!validUfs.has(normalizedUf)) {
+      throw new BadRequestException('Informe uma UF válida para carregar as estatísticas.');
+    }
+    return this.prospectingService.getStats(normalizedUf);
   }
 
   @Get('filter-options')

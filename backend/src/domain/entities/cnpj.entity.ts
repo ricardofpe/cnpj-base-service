@@ -158,6 +158,8 @@ export interface CnpjDetail extends CnpjListItem {
 }
 
 export interface CnpjSearchFilter {
+  presence?: 'SITE' | 'SOCIAL' | 'MAPS' | 'NOT_FOUND' | 'UNVERIFIED';
+  quickBrowse?: boolean;
   search?: string;
   preset?: ProspectPreset;
   uf?: string;
@@ -188,6 +190,8 @@ export interface CnpjSearchFilter {
 }
 
 export interface PaginatedResult<T> {
+  totalExact?: boolean;
+  hasMore?: boolean;
   items: T[];
   total: number;
   page: number;

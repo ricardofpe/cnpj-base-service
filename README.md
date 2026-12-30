@@ -21,13 +21,13 @@ npm --prefix backend install
 node scripts/download-rfb.mjs --month latest --preset full
 
 # Primeira carga do banco (substitui o arquivo SQLite local)
-node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/notorium_cnpj.sqlite
+node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/base_cnpj.sqlite
 
 # Atualizar um banco já carregado após baixar a nova competência
-node scripts/populate-national-db.mjs --raw-dir data/raw/2027-01 --month 2027-01 --db data/db/notorium_cnpj.sqlite --incremental
+node scripts/populate-national-db.mjs --raw-dir data/raw/2027-01 --month 2027-01 --db data/db/base_cnpj.sqlite --incremental
 
 # Iniciar a API
 npm --prefix backend run start:dev
 ```
 
-A API inicia por padrão na porta `3001`. A configuração SQLite e PostgreSQL está em `.env.example`. A competência `latest` é resolvida pela listagem WebDAV da Receita; o diretório de saída é `data/raw/<competência>`. Para detalhes do modo incremental e da carga inicial, consulte `docs/DATABASE_POPULATION.md`.
+A API inicia por padrão na porta `3001`, com a documentação interativa do Swagger em `http://localhost:3001/api/docs`. A configuração SQLite e PostgreSQL está em `.env.example`. A competência `latest` é resolvida pela listagem WebDAV da Receita; o diretório de saída é `data/raw/<competência>`. Para detalhes do modo incremental e da carga inicial, consulte `docs/DATABASE_POPULATION.md`.

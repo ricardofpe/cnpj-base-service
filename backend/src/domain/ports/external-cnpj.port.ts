@@ -16,10 +16,10 @@ export interface ExternalCnaeItem {
   descricao: string;
 }
 
-/**
- * Snapshot normalizado do Cartão CNPJ completo + Quadro de Sócios e Administradores (QSA),
- * retornado por qualquer provedor público de dados CNPJ (BrasilAPI, MinhaReceita, Publica CNPJ.ws).
- */
+
+
+
+
 export interface ExternalCnpjSnapshot {
   cnpj: string;
   identificadorMatrizFilial: string;
@@ -60,10 +60,10 @@ export interface ExternalCnpjSnapshot {
   socios: ExternalSocioSnapshot[];
 }
 
-/**
- * Port (Strategy / Chain of Responsibility) para consulta ao vivo do Cartão CNPJ + QSA
- * em provedores públicos oficiais sem CAPTCHA.
- */
+
+
+
+
 export interface ExternalCnpjProviderPort {
   readonly providerName: string;
   fetchByCnpj(cnpj: string): Promise<ExternalCnpjSnapshot>;

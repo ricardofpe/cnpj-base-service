@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import Piscina from 'piscina';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { DatabaseAdapterPort } from '../../../domain/ports/database.port';
 
 function resolveReadWorkerPath(): string {
@@ -22,16 +23,16 @@ function resolveReadWorkerPath(): string {
   return candidates[0];
 }
 
-/**
- * Adapter de banco de dados local baseado em `node:sqlite` (`DatabaseSync`)
- * com **Worker Thread Pool (`piscina`)** para leituras não-bloqueantes em bancos grandes (18+ GB).
- *
- * Implementação:
- * - Escritas (`execute`) usam a conexão primária em modo WAL (`journal_mode = WAL`).
- * - Leituras (`query` / `queryOne`) em bancos em disco rodam em paralelo em 2–4 worker threads
- *   read-only com timeout de segurança (`15s`), mantendo o event loop do NestJS 100% livre.
- * - Bancos `:memory:` (testes unitários) ou `SQLITE_WORKER_POOL=false` executam direto em memória.
- */
+
+
+
+
+
+
+
+
+
+
 export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
   readonly driver = 'sqlite' as const;
   readonly targetSummary: string;
@@ -39,6 +40,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
   private readPool: Piscina | null = null;
   private readonly useWorkerPool: boolean;
   private readonly queryTimeoutMs: number;
+  private suspended = false;
 
   constructor(private readonly dbPath: string) {
     this.targetSummary = dbPath;
@@ -111,10 +113,14 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
         count INTEGER NOT NULL,
         PRIMARY KEY (uf, codigo)
       );
+      CREATE INDEX IF NOT EXISTS idx_estab_sit_inicio ON estabelecimentos(situacao_cadastral, data_inicio_atividade DESC);
+      CREATE INDEX IF NOT EXISTS idx_estab_sit_uf_inicio ON estabelecimentos(situacao_cadastral, uf, data_inicio_atividade DESC);
+      CREATE INDEX IF NOT EXISTS idx_estab_cnae_sit_inicio ON estabelecimentos(cnae_fiscal_principal, situacao_cadastral, data_inicio_atividade DESC);
     `);
   }
 
   async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+    if (this.suspended) throw new ServiceUnavailableException('Base em atualização.');
     if (this.readPool) {
       return (await this.readPool.run(
         { kind: 'query', sql, params, dbPath: this.dbPath },
@@ -130,6 +136,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
     sql: string,
     params: unknown[] = [],
   ): Promise<T | null> {
+    if (this.suspended) throw new ServiceUnavailableException('Base em atualização.');
     if (this.readPool) {
       return (await this.readPool.run(
         { kind: 'queryOne', sql, params, dbPath: this.dbPath },
@@ -145,6 +152,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
     sql: string,
     params: unknown[] = [],
   ): Promise<{ changes: number; lastInsertId?: number }> {
+    if (this.suspended) throw new ServiceUnavailableException('Base em atualização.');
     const stmt = this.db.prepare(sql);
     const res = stmt.run(...(params as Array<string | number | null | Uint8Array>));
     return {
@@ -172,9 +180,21 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
     this.db.close();
   }
 
-  /**
-   * Reabre a conexão primária e recria o pool de leitura após restauração de backup local.
-   */
+  async suspendForUpdate(): Promise<void> {
+    this.suspended = true;
+    if (this.readPool) {
+      const pool = this.readPool;
+      this.readPool = null;
+      await pool.destroy();
+    }
+    const checkpoint = this.db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+    if (Number(checkpoint?.busy || 0)) throw new Error('O banco está em uso por outra conexão.');
+    this.db.close();
+  }
+
+  
+
+
   reopen(): void {
     if (this.readPool) {
       const oldPool = this.readPool;
@@ -184,7 +204,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
     try {
       this.db.close();
     } catch {
-      // ignore if already closed
+       
     }
     this.db = new DatabaseSync(this.dbPath);
     this.db.exec(
@@ -193,6 +213,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapterPort {
     if (this.useWorkerPool) {
       this.initReadPool();
     }
+    this.suspended = false;
   }
 
   getFilePath(): string {

@@ -1,6 +1,6 @@
 # População do Banco de Dados — Dados Abertos CNPJ (Receita Federal)
 
-Este documento registra todo o processo de obtenção, modelagem, população, enriquecimento de contadores, backup e migração do banco de dados de CNPJs do projeto **Notorium CNPJ Intelligence**.
+Este documento registra todo o processo de obtenção, modelagem, população, enriquecimento de contadores, backup e migração do banco de dados de CNPJs do projeto **Base CNPJ**.
 
 ---
 
@@ -68,11 +68,25 @@ node scripts/download-rfb.mjs --month 2026-11 --preset full
 # Popular 100% dos CNPJs ativos do Brasil + QSA + FTS5 + Facetas (removendo ZIPs grandes após cada shard)
 node scripts/populate-national-db.mjs \
   --raw-dir data/raw/2026-11 \
-  --db data/db/notorium_cnpj.sqlite \
+  --db data/db/base_cnpj.sqlite \
   --cleanup-raw
 ```
 
 #### Atualização mensal incremental
+
+### Atualização automática
+
+Com SQLite e a API ligada, a rotina verifica a listagem oficial uma vez a cada 24 horas. A última tentativa é salva no banco para que reinicializações da API respeitem o intervalo. Na primeira execução, a consulta começa após 30 segundos. A configuração `RFB_AUTO_UPDATE=false` desativa a rotina. O PostgreSQL não participa dessa atualização automática.
+
+Quando encontra uma competência mais recente, a rotina baixa os 37 ZIPs e valida seus cabeçalhos. A API entra em manutenção durante a cópia e a importação incremental. O banco original permanece intacto até a validação da cópia. Após a troca, o original é mantido ao lado do banco com o sufixo `.rfb-backup-<competência>-<timestamp>`. Esses backups são mantidos até remoção manual.
+
+O diretório dos ZIPs pode ser definido em `RFB_RAW_DIR`. Por padrão, fica na pasta `raw` ao lado da pasta do banco. A rotina exige espaço livre equivalente a pelo menos duas vezes o tamanho do banco para a cópia e arquivos temporários, além dos ZIPs. A importação pode levar bastante tempo. A API retorna HTTP 503 durante a manutenção. O estado está disponível em `GET /api/rfb-update/status`.
+
+Se a troca for interrompida entre as renomeações, a inicialização recupera o banco original pelo diário de troca. Uma falha na importação mantém o original. A rotina tenta novamente na próxima verificação diária. Após encerramento abrupto, arquivos `.rfb-staging-*` podem permanecer no disco e devem ser conferidos antes de remoção manual.
+
+Para a rotina funcionar, mantenha a API ligada e o disco disponível. Com a máquina desligada, a verificação ocorre após a próxima inicialização da API.
+
+### Atualização manual
 
 A Receita publica snapshots mensais completos, não arquivos delta. O modo `--incremental` aplica o snapshot mais recente ao SQLite existente sem recriar o banco: atualiza empresas e estabelecimentos por chave, atualiza as tabelas auxiliares e Simples/MEI, marca estabelecimentos que deixaram de estar ativos e recarrega o QSA para evitar duplicações. Os campos de ligação, enriquecimento e contadores são preservados.
 
@@ -80,7 +94,7 @@ Use o preset `full`, pois a atualização requer todos os 37 arquivos da compet�
 
 ```bash
 node scripts/download-rfb.mjs --month latest --preset full
-node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/notorium_cnpj.sqlite --incremental
+node scripts/populate-national-db.mjs --raw-dir data/raw/2026-12 --month 2026-12 --db data/db/base_cnpj.sqlite --incremental
 ```
 
 Substitua `2026-12` pela competência indicada pelo primeiro comando. Os mesmos caminhos com `/` funcionam no PowerShell, Prompt de Comando, Linux e macOS. Instale antes as dependências com `npm --prefix backend install`, incluindo o leitor ZIP multiplataforma usado pelos scripts.
@@ -90,7 +104,7 @@ Para a primeira carga, remova `--incremental`; esse modo cria um banco nacional 
 Para ambientes de desenvolvimento menores (amostra rápida de 60.000 CNPJs em ~2 min), o script `scripts/populate-db.mjs` continua disponível:
 ```bash
 # Carga local limpa (60.000 CNPJs reais com junção completa + tabelas auxiliares)
-node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --db data/db/notorium_cnpj.sqlite --limit 60000 --reset
+node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --db data/db/base_cnpj.sqlite --limit 60000 --reset
 
 # Filtrando apenas um estado (ex: SP) e apenas empresas ativas
 node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --uf SP --only-active --limit 100000 --reset
@@ -115,7 +129,7 @@ node scripts/populate-db.mjs --raw-dir data/raw/2026-11 --mode full --reset
 ### 3.3 Carregar 100% do QSA (10 shards `Socios0..9.zip`) e Situação Especial (`scripts/load-all-socios.mjs`)
 Para garantir cobertura completa de todos os campos do **Comprovante de Inscrição e de Situação Cadastral (Cartão CNPJ)** e da **Consulta QSA** sem perder contadores cadastrados manualmente nem histórico de ligações:
 ```bash
-node scripts/load-all-socios.mjs --raw-dir data/raw/2026-11 --db data/db/notorium_cnpj.sqlite
+node scripts/load-all-socios.mjs --raw-dir data/raw/2026-11 --db data/db/base_cnpj.sqlite
 ```
 **O que o script faz:**
 1. Aplica migração idempotente adicionando `situacao_especial`, `data_situacao_especial`, `external_enriched_at` e `external_enriched_source` em `estabelecimentos`.
@@ -130,7 +144,7 @@ O portal web da Receita Federal exige CAPTCHA interativo; em conformidade com as
 3. **Publica CNPJ.ws** (`https://publica.cnpj.ws/cnpj/:cnpj`) — failover terciário
 
 ```bash
-# Importar ou atualizar um CNPJ específico (ex: Notorium 19.197.157/0001-87)
+# Importar ou atualizar um CNPJ específico (ex: Base CNPJ 19.197.157/0001-87)
 node scripts/enrich-cnpj-api.mjs --cnpj 19197157000187
 
 # Enriquecer em lote CNPJs do banco que ainda não passaram por atualização externa
@@ -202,13 +216,13 @@ Graças à **Arquitetura Hexagonal (Ports & Adapters)** + **Repository Pattern**
    ```
 2. **Transfira os dados** (via `pgloader` diretamente do SQLite para PostgreSQL ou reexecutando a carga direto no PostgreSQL):
    ```bash
-   pgloader data/db/notorium_cnpj.sqlite "$DATABASE_URL"
+   pgloader data/db/base_cnpj.sqlite "$DATABASE_URL"
    ```
 3. **Atualize apenas o `.env`** (zero alteração no código de domínio, serviços ou controllers!):
    ```env
    DATABASE_DRIVER=postgres
-   DATABASE_URL=postgresql://usuario:senha@servidor-da-empresa:5432/notorium_cnpj
+   DATABASE_URL=postgresql://usuario:senha@servidor-da-empresa:5432/base_cnpj
    BACKUP_STORAGE_DRIVER=s3
-   BACKUP_S3_BUCKET=notorium-cnpj-backups
+   BACKUP_S3_BUCKET=base-cnpj-backups
    ```
 4. **Reinicie o backend NestJS** — o `DatabaseModule` selecionará automaticamente `PostgresDatabaseAdapter` + `PostgresCnpjRepository` + `PostgresAccountantRepository`, e o `BackupModule` passará a usar `PostgresBackupProvider` (`pg_dump`) + `S3CompatibleBackupStorage`.

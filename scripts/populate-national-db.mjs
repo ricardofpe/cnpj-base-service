@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Carga Nacional Completa (100% CNPJs Ativos do Brasil)
- *
- * Arquitetura de Alta Performance e Baixo Uso de Memória/Disco:
- *   1. Usa Bitset compacto (12,5 MB RAM para 100.000.000 raízes CNPJ) — zero OOM.
- *   2. Insere em staging SQLite SEM índices secundários/triggers (5-10x mais rápido).
- *   3. Carrega 100% dos estabelecimentos ATIVOS (situacao_cadastral = '02') de Estabelecimentos0..9.zip,
- *      100% das empresas correspondentes de Empresas0..9.zip, Simples.zip e 100% do QSA de Socios0..9.zip.
- *   4. Constrói índices B-tree enxutos + índices FTS5 external-content (empresas_fts, fantasia_fts, socios_fts)
- *      em C nativo via `rebuild` para busca instantânea (<10ms) por Razão Social, Fantasia e Nome de Sócio/QSA.
- *   5. Pré-computa facetas (rfb_facet_states, rfb_facet_cnaes, rfb_facet_municipios) para dropdowns em <1ms.
- *   6. Preserva contadores manuais e call_logs existentes e faz swap atômico do banco.
- *
- * Uso:
- *   node scripts/populate-national-db.mjs \
- *     --raw-dir data/raw/2026-11 \
- *     --db data/db/notorium_cnpj.sqlite \
- *     --cleanup-raw
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ import { streamZipLines } from './lib/zip-stream.mjs';
 function parseArgs(argv) {
   const opts = {
     rawDir: path.resolve(process.cwd(), 'data/raw/2026-11'),
-    dbPath: path.resolve(process.cwd(), 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.resolve(process.cwd(), 'data/db/base_cnpj.sqlite'),
     includeInactive: false,
     cleanupRaw: false,
     incremental: false,
@@ -46,11 +46,11 @@ function parseArgs(argv) {
   return opts;
 }
 
-/**
- * Parser ultrarrápido para o formato oficial RFB (`"campo1";"campo2";...`).
- * Fast-path em C++ (`split('";"')`) cobre ~99,99% das linhas; fallback char-by-char
- * trata casos raros com ponto-e-vírgula ou aspas escapadas dentro de valores.
- */
+
+
+
+
+
 function parseRfbCsvLine(line, expectedCols = 0) {
   if (
     expectedCols > 0 &&
@@ -326,7 +326,7 @@ function createIndexesAndFts(db) {
   `);
   console.log(`  [fts5] email_fts concluído (${((Date.now() - tf4) / 1000).toFixed(1)}s)`);
 
-  // Triggers para manter FTS5 sincronizado após a carga em lote
+   
   db.exec(`
     CREATE TRIGGER empresas_fts_ai AFTER INSERT ON empresas BEGIN
       INSERT INTO empresas_fts(rowid, razao_social) VALUES (new.rowid, new.razao_social);
@@ -514,7 +514,7 @@ async function main() {
 
   const filesProcessed = [];
 
-  // 0. Tabelas Auxiliares (6/6)
+   
   console.log('[0/7] Carregando 6 tabelas auxiliares RFB...');
   const auxMap = [
     ['Cnaes.zip', 'rfb_cnaes'],
@@ -552,7 +552,7 @@ async function main() {
     db.exec('COMMIT');
   }
 
-  // Bitset de 12,5 MB para todas as 100.000.000 raízes CNPJ possíveis (00000000..99999999)
+   
   const activeRoots = new Uint8Array(12_500_000);
   const setRoot = (num) => {
     if (num >= 0 && num < 100_000_000) activeRoots[num >>> 3] |= 1 << (num & 7);
@@ -562,7 +562,7 @@ async function main() {
     return (activeRoots[num >>> 3] & (1 << (num & 7))) !== 0;
   };
 
-  // 1. Estabelecimentos0..9.zip (100% dos CNPJs Ativos do Brasil)
+   
   const estabFiles = fs
     .readdirSync(opts.rawDir)
     .filter((f) => /^Estabelecimentos\d+\.zip$/i.test(f))
@@ -668,7 +668,7 @@ async function main() {
     }
   }
 
-  // 2. Empresas0..9.zip
+   
   const empFiles = fs
     .readdirSync(opts.rawDir)
     .filter((f) => /^Empresas\d+\.zip$/i.test(f))
@@ -722,7 +722,7 @@ async function main() {
     }
   }
 
-  // 3. Simples.zip
+   
   const simplesPath = path.join(opts.rawDir, 'Simples.zip');
   let totalSimples = 0;
   if (fs.existsSync(simplesPath)) {
@@ -762,7 +762,7 @@ async function main() {
     }
   }
 
-  // 4. Socios0..9.zip (100% do QSA nacional)
+   
   const sociosFiles = fs
     .readdirSync(opts.rawDir)
     .filter((f) => /^Socios\d+\.zip$/i.test(f))
@@ -813,12 +813,12 @@ async function main() {
     }
   }
 
-  // Preservar contadores e call_logs existentes
+   
   const preserved = opts.incremental
     ? { accountants: 0, links: 0, calls: 0 }
     : preserveExistingUserEnrichments(db, opts.dbPath);
 
-  // Índices B-tree + FTS5 + Facetas
+   
   if (!opts.incremental) createIndexesAndFts(db);
   buildPrecomputedFacets(db);
 
@@ -852,7 +852,7 @@ async function main() {
   db.close();
 
   if (!opts.incremental) {
-    // Swap atômico
+     
     const prevBackup = `${opts.dbPath}.prev`;
     for (const suffix of ['-wal', '-shm']) {
       if (fs.existsSync(opts.dbPath + suffix)) fs.unlinkSync(opts.dbPath + suffix);

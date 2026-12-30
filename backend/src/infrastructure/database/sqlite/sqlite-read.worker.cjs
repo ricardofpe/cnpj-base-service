@@ -17,10 +17,10 @@ function getReadOnlyDb(dbPath) {
   return db;
 }
 
-/**
- * Worker Piscina para leituras SQLite não-bloqueantes fora do event loop principal do NestJS.
- * Permite até N consultas em paralelo em WAL mode sem jamais congelar a API HTTP.
- */
+
+
+
+
 module.exports = function executeReadTask(task) {
   const targetPath = task.dbPath || (workerData && workerData.dbPath);
   const conn = getReadOnlyDb(targetPath);

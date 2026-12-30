@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-/**
- * Notorium CNPJ Intelligence — Enriquecimento Offline 100% QSA + Situação Especial
- *
- * Preserva todos os dados já existentes (contadores manuais, call_logs, empresas e estabelecimentos),
- * aplica migração segura das novas colunas do Cartão CNPJ (`situacao_especial`, `data_situacao_especial`,
- * `external_enriched_at`, `external_enriched_source`), atualiza `situacao_especial` a partir de
- * `Estabelecimentos*.zip` e carrega 100% dos Sócios (QSA) de TODOS os 10 shards `Socios0..9.zip`
- * correspondentes às empresas presentes no banco local!
- *
- * Uso:
- *   node scripts/load-all-socios.mjs --raw-dir data/raw/2026-11 --db data/db/notorium_cnpj.sqlite
- */
+
+
+
+
+
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
 function parseArgs(argv) {
   const opts = {
     rawDir: path.join(ROOT_DIR, 'data/raw/2026-11'),
-    dbPath: path.join(ROOT_DIR, 'data/db/notorium_cnpj.sqlite'),
+    dbPath: path.join(ROOT_DIR, 'data/db/base_cnpj.sqlite'),
   };
   for (let i = 2; i < argv.length; i += 1) {
     if (argv[i] === '--raw-dir' && argv[i + 1]) opts.rawDir = path.resolve(argv[++i]);
@@ -76,7 +76,7 @@ async function main() {
   );
   console.log(`[load-all-socios] Raízes CNPJ no banco: ${loadedBasicos.size.toLocaleString('pt-BR')} (${loadedCnpjs.size.toLocaleString('pt-BR')} estabelecimentos)`);
 
-  // 1. Backfill situacao_especial e data_situacao_especial dos Estabelecimentos*.zip
+   
   const estabZips = listZips(opts.rawDir, 'Estabelecimentos');
   const updateSpecial = db.prepare(`
     UPDATE estabelecimentos
@@ -108,7 +108,7 @@ async function main() {
   }
   console.log(`[1/2] Situação Especial atualizada: ${specialUpdated.toLocaleString('pt-BR')} registros com situação especial.`);
 
-  // 2. Carregar 100% dos Socios*.zip (todos os 10 shards!)
+   
   const socioZips = listZips(opts.rawDir, 'Socios');
   console.log(`[2/2] Processando ${socioZips.length} shards de Sócios (${socioZips.map((z) => path.basename(z)).join(', ')})...`);
 

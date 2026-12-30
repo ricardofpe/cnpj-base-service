@@ -13,7 +13,7 @@ function openZip(zipPath) {
   });
 }
 
-/** Lê todas as entradas de um ZIP em streaming, sem depender de `unzip` do sistema. */
+ 
 export async function streamZipLines(zipPath, onLine) {
   const zip = await openZip(zipPath);
   return new Promise((resolve, reject) => {

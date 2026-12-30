@@ -85,12 +85,12 @@ function formatCurrencyBrl(value: number): string {
   }).format(value || 0);
 }
 
-/**
- * Repositório SQL portável (SQLite + PostgreSQL) para inteligência de Pessoas/QSA:
- * busca instantânea nos 14,8M registros de sócios via `socios_fts` + `Fuse.js` e
- * montagem completa do dossiê de pessoa (todas as empresas, rede de co-sócios,
- * contadores vinculados, contatos agregados e oportunidades de e-CNPJ).
- */
+
+
+
+
+
+
 @Injectable()
 export class SqlSocioRepository implements SocioRepositoryPort {
   private sociosFtsAvailable: boolean | null = null;
@@ -123,8 +123,8 @@ export class SqlSocioRepository implements SocioRepositoryPort {
     let usedFuzzyFallback = false;
 
     if (!rawSearch) {
-      // Listagem inicial ultrarrápida (<15ms, sem varrer 14,8M linhas):
-      // usa os prefixos (cnpj_basico = 8 primeiros dígitos) já indexados em cnpj_accountants.
+       
+       
       rawRows = await this.db.query<Record<string, unknown>>(
         `
         WITH seed_basicos AS (
@@ -148,7 +148,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
         `,
       );
 
-      // Fallback para bases de teste sem cnpj_accountants populado
+       
       if (rawRows.length === 0) {
         rawRows = await this.db.query<Record<string, unknown>>(
           `
@@ -231,7 +231,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       );
     }
 
-    // Agrupa por pessoa (nome_socio + cnpj_cpf_socio)
+     
     const grouped = new Map<
       string,
       {
@@ -293,7 +293,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
     const total = people.length;
     const pageSlice = people.slice(offset, offset + pageSize);
 
-    // Enriquecer apenas os itens da página atual com a empresa principal de exemplo
+     
     const sampleBasicos = Array.from(
       new Set(pageSlice.map((p) => p.firstBasico).filter(Boolean)),
     );
@@ -354,11 +354,11 @@ export class SqlSocioRepository implements SocioRepositoryPort {
     };
   }
 
-  /**
-   * Monta o dossiê completo de uma pessoa/entidade do QSA cruzando os 14,8M de sócios
-   * e 28,65M de CNPJs: todas as empresas em que atua, rede de co-sócios, contadores
-   * vinculados, contatos agregados, capital somado e sinais comerciais para e-CNPJ.
-   */
+  
+
+
+
+
   async findSocioProfile(
     rawNomeSocio: string,
     rawCpfCnpj?: string,
@@ -408,7 +408,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       }
     }
 
-    // Fallback (PostgreSQL ou SQLite sem FTS / nomes com caracteres especiais)
+     
     if (membershipRows.length === 0) {
       const cpfClause = hasSpecificCpf ? `AND s.cnpj_cpf_socio = ?` : '';
       const params: unknown[] = [targetName.toUpperCase()];
@@ -475,7 +475,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
     const distinctBasicos = Array.from(membershipByBasico.keys()).slice(0, 120);
     const basicoPlaceholders = distinctBasicos.map(() => '?').join(',');
 
-    // 1) Carrega todos os estabelecimentos (Matriz + Filiais) das empresas da pessoa
+     
     const estRows = await this.db.query<Record<string, unknown>>(
       `
       SELECT
@@ -531,7 +531,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       distinctBasicos,
     );
 
-    // 2) Carrega todos os co-sócios das mesmas empresas (usa idx_socios_basico)
+     
     const allSociosRows = await this.db.query<Record<string, unknown>>(
       `
       SELECT
@@ -623,7 +623,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       )
       .slice(0, 60);
 
-    // 3) Monta empresas + métricas agregadas sem duplicar capital social entre matriz e filiais
+     
     const windows = computeDateWindows();
     const seenCapitalBasicos = new Set<string>();
     const seenRegimeBasicos = new Set<string>();
@@ -774,7 +774,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       };
     });
 
-    // 4) Contadores vinculados às empresas deste sócio + histórico de ligações recente
+     
     const allCnpjs = companies.map((c) => c.cnpj).slice(0, 150);
     let linkedAccountants: SocioLinkedAccountant[] = [];
     let recentCallLogs: SocioProfileDetail['recentCallLogs'] = [];
@@ -873,7 +873,7 @@ export class SqlSocioRepository implements SocioRepositoryPort {
       }));
     }
 
-    // 5) Síntese de insights comerciais práticos para a equipe de vendas Notorium
+     
     const commercialSignals: CommercialInsightSignal[] = [];
     const totalCompanies = distinctBasicos.length;
     const renewalTotal = nearing1YearCount + anniversary45dCount;

@@ -66,10 +66,10 @@ export function formatNaturezaCode(code: string | null | undefined): string {
   return `${padded.slice(0, 3)}-${padded.slice(3, 4)}`;
 }
 
-/**
- * Converte uma consulta livre de texto (ex: "Márcia Aparecida", "CERTMIDIA") em uma
- * expressão FTS5 segura com prefix matching em cada token (`"marcia"* "aparecida"*`).
- */
+
+
+
+
 export function buildFtsPrefixQuery(raw: string): string {
   return buildSafeFtsQuery(raw);
 }
@@ -151,7 +151,7 @@ export function classifyCompanyLifecycle(
     return {
       ageMonths: null,
       lifecycleStage: 'mature',
-      salesTriggerLabel: 'Empresa consolidada',
+      salesTriggerLabel: 'Data de abertura não informada',
     };
   }
 
@@ -167,7 +167,7 @@ export function classifyCompanyLifecycle(
     return {
       ageMonths,
       lifecycleStage: 'brand_new_90d',
-      salesTriggerLabel: `Recém-aberta (${diffDays}d) · 1º e-CNPJ A1`,
+      salesTriggerLabel: `Empresa aberta há ${diffDays} dia${diffDays === 1 ? '' : 's'}`,
     };
   }
   if (
@@ -178,14 +178,14 @@ export function classifyCompanyLifecycle(
     return {
       ageMonths,
       lifecycleStage: 'nearing_1y',
-      salesTriggerLabel: `Completa 1 ano em ~${daysTo1y}d · Renovação A1`,
+      salesTriggerLabel: `Completa 1 ano de atividade em aproximadamente ${daysTo1y} dias`,
     };
   }
   if (dataInicioAtividade >= windows.minus1y) {
     return {
       ageMonths,
       lifecycleStage: 'under_1y',
-      salesTriggerLabel: `${ageMonths} meses · Ciclo inicial A1`,
+      salesTriggerLabel: `Empresa em atividade há ${ageMonths} meses`,
     };
   }
 
@@ -199,7 +199,7 @@ export function classifyCompanyLifecycle(
     return {
       ageMonths,
       lifecycleStage: 'anniversary_window',
-      salesTriggerLabel: `Aniversário ${years}º ano · Janela A1/A3`,
+      salesTriggerLabel: `Aniversário de atividade: ${years} anos`,
     };
   }
 
@@ -207,14 +207,14 @@ export function classifyCompanyLifecycle(
   return {
     ageMonths,
     lifecycleStage: 'mature',
-    salesTriggerLabel: years >= 1 ? `${years} ano${years > 1 ? 's' : ''} de operação` : 'Ativa',
+    salesTriggerLabel: years >= 1 ? `${years} ano${years > 1 ? 's' : ''} em atividade` : 'Empresa ativa',
   };
 }
 
-/**
- * Repositório SQL portável (SQLite + PostgreSQL) para consulta produtiva de CNPJs,
- * localização granular (UF, Município, Bairro, CEP), ciclo de vida e-CNPJ e registros de contato.
- */
+
+
+
+
 @Injectable()
 export class SqlCnpjRepository implements CnpjRepositoryPort {
   private ftsSupport: { core: boolean; email: boolean } | null = null;
@@ -312,7 +312,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
 
     if (rows.length === 0) return { basicos, cnpjs };
 
-    // Prioriza sufixo/substring exato (ex: email:@notorium.com.br) e complementa com ranking fuzzy via Fuse.js
+     
     const exactSuffix = rows.filter((r) =>
       String(r.correio_eletronico || '').toLowerCase().includes(clean),
     );
@@ -343,8 +343,8 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
 
     let rows: Array<{ cnpj_basico: string; nome_socio: string }> = [];
 
-    // Otimização de seletividade: se outro operador (ex: email:@notorium.com.br) já filtrou
-    // para <=400 empresas, verifica diretamente os sócios dessas empresas com Fuse.js (<1ms!).
+     
+     
     if (restrictBasicos && restrictBasicos.size > 0 && restrictBasicos.size <= 400) {
       const list = Array.from(restrictBasicos);
       const ph = list.map(() => '?').join(',');
@@ -575,7 +575,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     let intersectedBasicos: Set<string> | null = null;
     let intersectedCnpjs: Set<string> | null = null;
 
-    // 1. CNPJ explícito (mais seletivo)
+     
     for (const digits of parsed.cnpjs) {
       if (!digits) continue;
       if (digits.length === 14) {
@@ -591,7 +591,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 2. E-mail (muito seletivo — ex: email:@notorium.com.br)
+     
     for (const emailTerm of parsed.emails) {
       const hit = await this.searchEmailsByTerm(emailTerm, fts.email, matchedEmailByCnpj);
       intersectedBasicos = this.intersectSets(intersectedBasicos, hit.basicos);
@@ -608,7 +608,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 3. Razão Social (`empresa:` / `razao:`)
+     
     for (const empTerm of parsed.empresas) {
       const hit = await this.searchEmpresasByTerm(empTerm, fts.core, intersectedBasicos);
       intersectedBasicos = this.intersectSets(intersectedBasicos, hit);
@@ -624,7 +624,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 4. Nome Fantasia (`fantasia:`)
+     
     for (const fanTerm of parsed.fantasias) {
       const hit = await this.searchFantasiasByTerm(fanTerm, fts.core, intersectedBasicos);
       intersectedBasicos = this.intersectSets(intersectedBasicos, hit);
@@ -640,7 +640,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 5. Contador (`contador:`)
+     
     for (const contTerm of parsed.contadores) {
       const likeTerm = `%${contTerm.toLowerCase()}%`;
       const accRows = await this.db.query<{ cnpj: string }>(
@@ -669,7 +669,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 6. Sócio / QSA (`socio:` — aproveita o recorte já feito por email/empresa se houver!)
+     
     for (const socioTerm of parsed.socios) {
       const hit = await this.searchSociosByTerm(
         socioTerm,
@@ -690,7 +690,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // 7. Texto livre fora de operadores especiais
+     
     if (parsed.freeText) {
       const freeDigits = parsed.freeText.replace(/\D/g, '');
       if (freeDigits.length >= 8 && !parsed.hasSpecialOperators) {
@@ -941,7 +941,10 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     }
     if (filter.cnae) {
       const cleanCnae = filter.cnae.replace(/\D/g, '');
-      if (cleanCnae.length >= 4) {
+      if (cleanCnae.length === 7) {
+        clauses.push(`e.cnae_fiscal_principal = ?`);
+        params.push(cleanCnae);
+      } else if (cleanCnae.length >= 2) {
         clauses.push(`e.cnae_fiscal_principal LIKE ?`);
         params.push(`${cleanCnae}%`);
       } else {
@@ -961,9 +964,18 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       clauses.push(`s.opcao_simples = ?`);
       params.push(filter.simples);
     }
+    if (filter.presence) {
+      if (filter.presence === 'UNVERIFIED') {
+        clauses.push('NOT EXISTS (SELECT 1 FROM developer_presence dp WHERE dp.cnpj = e.cnpj)');
+      } else {
+        clauses.push('EXISTS (SELECT 1 FROM developer_presence dp WHERE dp.cnpj = e.cnpj AND dp.status = ?)');
+        params.push(filter.presence);
+      }
+    }
     if (filter.mei) {
-      clauses.push(`s.opcao_mei = ?`);
-      params.push(filter.mei);
+      clauses.push(filter.mei === 'S'
+        ? "EXISTS (SELECT 1 FROM simples sm WHERE sm.cnpj_basico = e.cnpj_basico AND sm.opcao_mei = 'S')"
+        : "EXISTS (SELECT 1 FROM simples sm WHERE sm.cnpj_basico = e.cnpj_basico AND sm.opcao_mei = 'N')");
     }
     if (filter.excludeMei === true) {
       clauses.push(`(s.opcao_mei IS NULL OR s.opcao_mei <> 'S')`);
@@ -1064,7 +1076,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       porteEmpresa: porte,
       porteLabel: PORTE_LABELS[porte] || porte || 'Não informado',
       opcaoSimples: String(row.opcao_simples || 'N'),
-      opcaoMei: String(row.opcao_mei || 'N'),
+      opcaoMei: String(row.opcao_mei || ''),
       telefonePrincipal: formatPhone(String(row.ddd1 || ''), String(row.telefone1 || '')),
       telefoneSecundario: formatPhone(String(row.ddd2 || ''), String(row.telefone2 || '')),
       email: String(row.correio_eletronico || ''),
@@ -1082,6 +1094,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
   }
 
   async searchCnpjs(filter: CnpjSearchFilter): Promise<PaginatedResult<CnpjListItem>> {
+    const t0 = Date.now();
     const page = Math.max(1, filter.page || 1);
     const pageSize = Math.min(100, Math.max(1, filter.pageSize || 25));
     const offset = (page - 1) * pageSize;
@@ -1089,7 +1102,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     const trimmedSearch = (filter.search || '').trim();
     const parsedSearch = parseStructuredSearch(trimmedSearch);
 
-    // Mescla operadores diretos da barra de busca (uf:, cnae:, bairro:) no filtro efetivo
+     
     const effectiveFilter: CnpjSearchFilter = {
       ...filter,
       uf: filter.uf || parsedSearch.ufs[0],
@@ -1098,7 +1111,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       search: parsedSearch.hasSpecialOperators ? parsedSearch.freeText : trimmedSearch,
     };
 
-    // Resolve operador `cidade:` via tabela auxiliar rfb_municipios (<1ms)
+     
     let extraMunicipioCodes: string[] | undefined;
     if (parsedSearch.cidades.length > 0 && !effectiveFilter.municipioCodigo) {
       const cityPattern = `%${parsedSearch.cidades[0].toLowerCase()}%`;
@@ -1124,15 +1137,11 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       | undefined;
 
     if (trimmedSearch.length > 0) {
+      const t1 = Date.now();
       deepCandidates = await this.resolveStructuredSearch(parsedSearch);
+      console.log(`[SQL] resolveStructuredSearch "${trimmedSearch}" → ${deepCandidates.emptyResult ? 'empty' : (deepCandidates.cnpjBasicos.length || deepCandidates.cnpjs.length) + ' candidates'} (${Date.now() - t1}ms)`);
       if (deepCandidates.emptyResult) {
-        return {
-          items: [],
-          total: 0,
-          page,
-          pageSize,
-          totalPages: 1,
-        };
+        return { items: [], total: 0, page, pageSize, totalPages: 1 };
       }
     }
 
@@ -1144,9 +1153,9 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     const windows = computeDateWindows();
 
     const sortDir = effectiveFilter.sortDir === 'asc' ? 'ASC' : 'DESC';
-    // Quando a busca estruturada/FTS5 já reduziu 28M linhas para <=800 candidatos,
-    // prefixar a coluna de ordenação com `COALESCE(..., '')` impede o otimizador SQLite de trocar
-    // `idx_estab_basico` por um scan milionário em `idx_estab_uf_inicio`.
+     
+     
+     
     const openedExpr = deepCandidates?.usedDeepCandidateFilter
       ? `COALESCE(e.data_inicio_atividade, '')`
       : `e.data_inicio_atividade`;
@@ -1166,9 +1175,23 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       LEFT JOIN rfb_municipios mun ON mun.codigo = e.municipio_codigo
     `;
 
-    // Fast count usando facetas pré-computadas quando não há filtros restritivos (evita full scan em 30M+ linhas)
+     
+     
+    const indexedSearch = Boolean(deepCandidates?.usedDeepCandidateFilter &&
+      (deepCandidates.cnpjBasicos.length || deepCandidates.cnpjs.length));
+    const exactCnpj = /^[\d.\/-]+$/.test(trimmedSearch) && trimmedSearch.replace(/\D/g, '').length === 14;
+    const quickBrowse = Boolean(filter.quickBrowse && (!trimmedSearch || indexedSearch || exactCnpj) &&
+      (!filter.cnae || /^\d{2,7}$/.test(filter.cnae)) && !filter.preset &&
+      !filter.municipioCodigo && !filter.bairro && !filter.cepPrefix && !filter.porte &&
+      !filter.simples && (!filter.mei || ['S', 'N'].includes(filter.mei)) && filter.excludeMei === undefined &&
+      filter.matrizOnly === undefined && filter.minCapital === undefined &&
+      filter.maxCapital === undefined && filter.hasPhone === undefined &&
+      filter.hasEmail === undefined && filter.hasAccountant === undefined &&
+      filter.accountantId === undefined && !filter.enrichmentStatus && !filter.callStatus);
+
+     
     let total = -1;
-    if (clauseCount === 0) {
+    if (!quickBrowse && clauseCount === 0) {
       try {
         const facetSum = await this.db.queryOne<{ total: number }>(
           `SELECT COALESCE(SUM(count), 0) AS total FROM rfb_facet_states`,
@@ -1177,9 +1200,9 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
           total = Number(facetSum.total);
         }
       } catch {
-        // fallback para COUNT(*)
+         
       }
-    } else if (clauseCount === 1 && filter.uf && !trimmedSearch && !filter.preset) {
+    } else if (!quickBrowse && clauseCount === 1 && filter.uf && !trimmedSearch && !filter.preset) {
       try {
         const ufFacet = await this.db.queryOne<{ count: number }>(
           `SELECT count FROM rfb_facet_states WHERE uf = ?`,
@@ -1189,12 +1212,12 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
           total = Number(ufFacet.count);
         }
       } catch {
-        // fallback
+         
       }
     }
 
-    if (total < 0) {
-      // Contagem limitada a 10.001 para filtros amplos em bases de 28M+ CNPJs (<80ms em vez de 20s)
+    if (!quickBrowse && total < 0) {
+       
       const countRow = await this.db.queryOne<{ total: number }>(
         `SELECT COUNT(*) AS total FROM (SELECT 1 ${baseFrom} ${whereSql} LIMIT 10001) AS bounded`,
         params,
@@ -1203,8 +1226,24 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       total = rawTotal > 10000 ? 10000 : rawTotal;
     }
 
-    const rows = await this.db.query<Record<string, unknown>>(
-      `
+    const browseIndex = this.db.driver === 'sqlite'
+      ? (indexedSearch
+          ? (deepCandidates?.cnpjs.length ? '' : ' INDEXED BY idx_estab_basico')
+          : exactCnpj ? ''
+          : filter.uf && filter.situacao ? ' INDEXED BY idx_estab_sit_uf_inicio'
+          : filter.uf ? ' INDEXED BY idx_estab_uf_inicio'
+          : filter.situacao ? ' INDEXED BY idx_estab_sit_inicio'
+          : ' INDEXED BY idx_estab_inicio')
+      : '';
+    const browseOrder = trimmedSearch && filter.sortBy === 'priority'
+      ? 'e.call_priority_score DESC, e.data_inicio_atividade DESC, e.cnpj DESC'
+      : 'e.data_inicio_atividade DESC, e.cnpj DESC';
+    const browseCte = quickBrowse
+      ? `WITH selected AS (SELECT e.cnpj FROM estabelecimentos e${browseIndex} ${whereSql}
+          ORDER BY ${browseOrder} LIMIT ? OFFSET ?)`
+      : '';
+    const listSql = `
+      ${browseCte}
       SELECT
         e.cnpj,
         e.cnpj_basico,
@@ -1233,14 +1272,27 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
         e.call_priority_score,
         e.last_called_at,
         e.next_callback_at
-      ${baseFrom}
-      ${whereSql}
-      ORDER BY ${orderBySql}
-      LIMIT ? OFFSET ?
-      `,
-      [...params, pageSize, offset],
-    );
+      ${quickBrowse ? baseFrom.replace('FROM estabelecimentos e', 'FROM selected JOIN estabelecimentos e ON e.cnpj = selected.cnpj') : baseFrom}
+      ${quickBrowse ? '' : whereSql}
+      ORDER BY ${quickBrowse ? browseOrder : orderBySql}
+      ${quickBrowse ? '' : 'LIMIT ? OFFSET ?'}
+      `;
+    const listParams = quickBrowse ? [...params, pageSize + 1, offset] : [...params, pageSize, offset];
+    let rows: Record<string, unknown>[];
+    const tQuery = Date.now();
+    try {
+      rows = await this.db.query<Record<string, unknown>>(listSql, listParams);
+    } catch (error) {
+      if (!quickBrowse || !(error instanceof Error) || !/no such index/i.test(error.message)) throw error;
+      rows = await this.db.query<Record<string, unknown>>(listSql.replace(browseIndex, ''), listParams);
+    }
+    console.log(`[SQL] listQuery page=${page} quickBrowse=${quickBrowse} index="${browseIndex.trim()}" uf=${filter.uf||'-'} cnae=${filter.cnae||'-'} mei=${filter.mei||'-'} → ${rows.length} rows (${Date.now() - tQuery}ms)`);
 
+    const hasMore = quickBrowse && rows.length > pageSize;
+    if (quickBrowse) {
+      if (hasMore) rows.pop();
+      total = offset + rows.length + (hasMore ? 1 : 0);
+    }
     const cnpjs = rows.map((r) => String(r.cnpj));
     const accountantByCnpj = new Map<string, AccountantSummary>();
     if (cnpjs.length > 0) {
@@ -1285,7 +1337,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       }
     }
 
-    // Se o usuário buscou por texto e não usou FTS (ex: Postgres), preencher matchedSocioName para os resultados da página
+     
     const matchedSocioByBasico = deepCandidates?.matchedSocioByBasico ?? new Map<string, string>();
     const matchedEmailByCnpj = deepCandidates?.matchedEmailByCnpj ?? new Map<string, string>();
     const digitsOnly = trimmedSearch.replace(/\D/g, '');
@@ -1318,13 +1370,16 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       ),
     );
 
-    return {
+    const result = {
       items,
       total,
       page,
       pageSize,
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      ...(quickBrowse ? { totalExact: !hasMore, hasMore } : {}),
     };
+    console.log(`[SQL] searchCnpjs TOTAL ${Date.now() - t0}ms | page=${page} search="${trimmedSearch || '-'}" uf=${filter.uf || '-'} mei=${filter.mei || '-'} cnae=${filter.cnae || '-'} quickBrowse=${quickBrowse}`);
+    return result;
   }
 
   async findCnpjDetail(rawCnpj: string): Promise<CnpjDetail | null> {
@@ -1753,7 +1808,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     }
   }
 
-  async getProspectStats(): Promise<ProspectStats> {
+  async getProspectStats(uf: string): Promise<ProspectStats> {
     const windows = computeDateWindows();
     const anniv = this.buildAnniversarySql(windows);
 
@@ -1774,6 +1829,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
         SUM(CASE WHEN e.situacao_cadastral = '02' AND (s.opcao_mei IS NULL OR s.opcao_mei <> 'S') THEN 1 ELSE 0 END) AS non_mei_active
       FROM estabelecimentos e
       LEFT JOIN simples s ON s.cnpj_basico = e.cnpj_basico
+      WHERE e.uf = ?
       `,
       [
         windows.minus1y,
@@ -1782,40 +1838,32 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
         windows.minus90d,
         windows.minus1y,
         ...anniv.params,
+        uf,
       ],
     );
 
     const withAccRow = await this.db.queryOne<{ qty: number }>(
-      `SELECT COUNT(DISTINCT cnpj) AS qty FROM cnpj_accountants`,
+      `
+      SELECT COUNT(DISTINCT ca.cnpj) AS qty
+      FROM cnpj_accountants ca
+      INNER JOIN estabelecimentos e ON e.cnpj = ca.cnpj
+      WHERE e.uf = ?
+      `,
+      [uf],
     );
     const totalAccRow = await this.db.queryOne<{ qty: number }>(
-      `SELECT COUNT(*) AS qty FROM accountants`,
+      `SELECT COUNT(*) AS qty FROM accountants WHERE uf = ?`,
+      [uf],
     );
 
-    const topStates = await this.db.query<{
-      uf: string;
-      count: number;
-      renewal_count: number;
-    }>(
-      `
-      SELECT
-        e.uf,
-        COUNT(*) AS count,
-        SUM(
-          CASE WHEN e.situacao_cadastral = '02'
-            AND (e.data_inicio_atividade >= ? OR ${anniv.sql})
-          THEN 1 ELSE 0 END
-        ) AS renewal_count
-      FROM estabelecimentos e
-      WHERE e.uf <> '' AND e.situacao_cadastral = '02'
-      GROUP BY e.uf
-      ORDER BY count DESC
-      LIMIT 7
-      `,
-      [windows.minus1y, ...anniv.params],
-    );
+    const activeCnpjs = Number(summary?.active_cnpjs ?? 0);
+    const under1Year = Number(summary?.under_1y ?? 0);
+    const nearing1Year = Number(summary?.nearing_1y ?? 0);
+    const brandNew90d = Number(summary?.brand_new_90d ?? 0);
+    const anniversaryWindow45d = Number(summary?.anniversary_45d ?? 0);
 
     const nearingPage = await this.searchCnpjs({
+      uf,
       preset: 'nearing_1y',
       hasPhone: true,
       callStatus: 'nao_contatado',
@@ -1827,6 +1875,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     let nextRecommended = nearingPage.items[0] ?? null;
     if (!nextRecommended) {
       const fallback = await this.searchCnpjs({
+        uf,
         preset: 'ready_to_call',
         sortBy: 'opened',
         sortDir: 'desc',
@@ -1836,15 +1885,11 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       nextRecommended = fallback.items[0] ?? null;
     }
 
-    const under1Year = Number(summary?.under_1y ?? 0);
-    const nearing1Year = Number(summary?.nearing_1y ?? 0);
-    const brandNew90d = Number(summary?.brand_new_90d ?? 0);
-    const anniversaryWindow45d = Number(summary?.anniversary_45d ?? 0);
     const withAccountant = Number(withAccRow?.qty ?? 0);
 
     return {
       totalCnpjs: Number(summary?.total_cnpjs ?? 0),
-      activeCnpjs: Number(summary?.active_cnpjs ?? 0),
+      activeCnpjs,
       withPhone: Number(summary?.with_phone ?? 0),
       withAccountant,
       readyToCall: Number(summary?.ready_to_call ?? 0),
@@ -1858,16 +1903,16 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       anniversaryWindow45d,
       nonMeiActive: Number(summary?.non_mei_active ?? 0),
       cohorts: [
-        { id: 'nearing_1y', label: 'Prestes a 1 ano (Renov. A1)', count: nearing1Year, hint: '9 a 12 meses de CNPJ' },
-        { id: 'brand_new_90d', label: 'Recém-abertas (< 90d)', count: brandNew90d, hint: '1º certificado e-CNPJ A1' },
-        { id: 'anniversary_window', label: 'Aniversário 45d (A1/A3)', count: anniversaryWindow45d, hint: 'Renovação anual/trienal' },
+        { id: 'nearing_1y', label: 'Próxima de completar 1 ano', count: nearing1Year, hint: '9 a 12 meses de atividade' },
+        { id: 'brand_new_90d', label: 'Empresas recém-abertas', count: brandNew90d, hint: 'Até 90 dias de atividade' },
+        { id: 'anniversary_window', label: 'Aniversário de atividade', count: anniversaryWindow45d, hint: 'Data de abertura próxima' },
         { id: 'with_accountant', label: 'Com Contador Mapeado', count: withAccountant, hint: 'Canal parceiro contábil' },
       ],
-      topStates: topStates.map((s) => ({
-        uf: s.uf,
-        count: Number(s.count),
-        renewalCount: Number(s.renewal_count ?? 0),
-      })),
+      topStates: [{
+        uf,
+        count: activeCnpjs,
+        renewalCount: nearing1Year + brandNew90d + anniversaryWindow45d,
+      }],
       nextRecommended,
     };
   }
@@ -1883,7 +1928,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
       'convertido',
     ];
 
-    // Fast path (<1ms): lê facetas pré-computadas na carga nacional (30M+ CNPJs)
+     
     try {
       const preStates = await this.db.query<{ uf: string; count: number }>(
         `SELECT uf, count FROM rfb_facet_states ORDER BY uf ASC`,
@@ -1919,7 +1964,7 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
         };
       }
     } catch {
-      // fallback para cálculo dinâmico (testes em memória / bases pequenas)
+       
     }
 
     const states = await this.db.query<{ uf: string; count: number }>(`
@@ -2052,3 +2097,4 @@ export class SqlCnpjRepository implements CnpjRepositoryPort {
     };
   }
 }
+

@@ -5,11 +5,11 @@ import { BrasilApiCnpjProvider } from './brasil-api-cnpj.provider';
 import { MinhaReceitaCnpjProvider } from './minha-receita-cnpj.provider';
 import { PublicaCnpjWsProvider } from './publica-cnpjws.provider';
 
-/**
- * Módulo que registra a cadeia multi-provedor (Chain of Responsibility) para consulta
- * e enriquecimento completo do Cartão CNPJ + QSA sem CAPTCHA:
- * BrasilAPI -> MinhaReceita -> Publica CNPJ.ws.
- */
+
+
+
+
+
 @Module({
   providers: [
     {
